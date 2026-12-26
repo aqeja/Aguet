@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:aguet/app/app.dart';
 import 'package:aguet/app/shell/adaptive_shell.dart';
+import 'package:aguet/core/app_info/app_changelog.dart';
 import 'package:aguet/core/app_info/app_updater.dart';
 import 'package:aguet/core/app_info/app_version_info.dart';
 import 'package:aguet/core/models/app_preferences.dart';
@@ -1040,8 +1041,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('最新'), findsOneWidget);
-      expect(find.text('v0.4.40'), findsOneWidget);
-      expect(find.text('v0.4.39'), findsOneWidget);
+      expect(find.text('v${kAppChangelogEntries[0].version}'), findsOneWidget);
+      expect(find.text('v${kAppChangelogEntries[1].version}'), findsOneWidget);
     },
   );
 

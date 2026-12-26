@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 /// Latest documented release version matching `pubspec.yaml` on release builds.
-const String kLatestChangelogVersion = '0.4.41';
-const String kLatestChangelogBuild = '46';
+const String kLatestChangelogVersion = '0.4.42';
+const String kLatestChangelogBuild = '47';
 
 @immutable
 class AppChangelogEntry {
@@ -28,6 +28,22 @@ class AppChangelogEntry {
 
 /// Reverse-chronological release history displayed in Settings -> Changelog.
 const List<AppChangelogEntry> kAppChangelogEntries = <AppChangelogEntry>[
+  AppChangelogEntry(
+    version: '0.4.42',
+    date: '2026-12-26',
+    titleZh: '7 种全球语言支持与静默无打扰更新体验',
+    titleEn: '7 Global Languages & Quiet Non-Intrusive Updates',
+    highlightsZh: [
+      '新增繁體中文、日本語、Deutsch、Français、Español 五套完整翻译（共支持 7 种语言），设置页语言切换升级为 Material 3 下拉选择器。',
+      '更新检查改为后台静默角标提醒，取消启动自动弹窗打扰；新增「启动时自动检查更新」开关（纯内网可彻底关闭实现零外网请求）。',
+      '预留商店分发编译开关（AGUET_ENABLE_UPDATER=false），完善中英文开源文档与手机/平板实机预览截图。',
+    ],
+    highlightsEn: [
+      'Added full translations for Traditional Chinese, Japanese, German, French, and Spanish (7 languages total) with a new Material 3 dropdown language selector.',
+      'Switched startup update checks to a quiet Settings badge with zero interrupting popups, and added an Auto-check updates on startup toggle for offline/LAN-only setups.',
+      'Added a compile-time AGUET_ENABLE_UPDATER flag for store builds and updated bilingual README docs with phone & tablet screenshots.',
+    ],
+  ),
   AppChangelogEntry(
     version: '0.4.41',
     date: '2026-12-26',
