@@ -1,0 +1,38 @@
+name: aguet
+description: "Aguet - Native Material 3 Flutter client for Frigate NVR."
+publish_to: 'none'
+version: 0.4.41+46
+environment:
+  sdk: ^3.13.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  connectivity_plus: ^6.1.3
+  crypto: ^3.0.6
+  dio: ^5.8.0
+  dynamic_color: ^1.7.0
+  flutter_riverpod: ^2.6.1
+  flutter_secure_storage: ^9.2.4
+  flutter_webrtc: ^1.8.0
+  go_router: ^14.8.1
+  media_kit: ^1.2.6
+  media_kit_libs_android_video: ^1.3.8
+  media_kit_video: ^2.0.1
+  network_info_plus: ^6.1.3
+  package_info_plus: ^9.0.1
+  path_provider: ^2.1.5
+  shared_preferences: ^2.5.2
+  wakelock_plus: ^1.2.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icons/aguet_app_icon.png

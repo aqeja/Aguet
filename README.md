@@ -1,0 +1,170 @@
+# Aguet
+
+**Native Material 3 Flutter client for [Frigate NVR](https://frigate.video/)** — crafted for Android phones and tablets.
+
+English | [简体中文](./README_ZH.md)
+
+[![CI](https://github.com/aqeja/Aguet/actions/workflows/ci.yml/badge.svg)](https://github.com/aqeja/Aguet/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/aqeja/Aguet?display_name=tag)](https://github.com/aqeja/Aguet/releases/latest)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](./LICENSE)
+[![Platform: Android](https://img.shields.io/badge/Platform-Android%20(arm64--v8a)-3DDC84.svg)](#installation)
+
+**Aguet** (from the French idiom *être aux aguets* — "to be on the watch") is a fast, native Frigate NVR mobile & tablet client built with Flutter and Material 3. It connects directly to your self-hosted Frigate instance over LAN and WAN with zero cloud middleman.
+
+---
+
+## Key Features
+
+- **Adaptive Material 3 UI (Phone & Tablet)**
+  - Android 12+ **Material You** dynamic color with a Slate Blue fallback palette and Light / Dark / System theme modes.
+  - Responsive layout breakpoints: bottom `NavigationBar` on phones (`<600dp`), `NavigationRail` on foldables/medium screens (`600–839dp`), and extended rail + two-pane master-detail layouts on tablets (`≥840dp`).
+  - Full **English & Simplified Chinese** localization (follows system language with instant in-app switching).
+
+- **Multi-Server Profiles, TOFU TLS & Automatic LAN/WAN Routing**
+  - Store multiple Frigate server profiles with credentials encrypted via Android Keystore (`flutter_secure_storage`).
+  - Native **Trust-On-First-Use (TOFU)** verification for Frigate's port `8971` self-signed HTTPS certificate (SHA-256 fingerprint prompt & per-server pinning — never blindly disables TLS verification).
+  - Automatic JWT session authentication (`/api/login`) and transparent `401` token refresh.
+  - **Zero-location-permission LAN/WAN auto-switching**: fast ~300ms LAN reachability probe with instant WAN fallback (plus optional Wi-Fi SSID matching).
+
+- **Adaptive Live Streaming & Multi-Channel Camera Grouping**
+  - **LAN**: low-latency `go2rtc` **WebRTC** → automatic fallback to **MSE / fMP4** → **RTSP**.
+  - **WAN**: bandwidth-safe standby thumbnails by default (tap to stream) over NAT/proxy-friendly **MSE / fMP4** via HTTPS.
+  - **Same-IP Multi-Lens Grouping**: automatically traces `go2rtc.streams` loopback restreams to detect dual-lens/multi-channel cameras on the same IP, letting you merge them into a single card with a lens switcher pill or tile them separately.
+  - Fullscreen immersive player with pinch-to-zoom, orientation toggle, audio mute/unmute, and instant lens switching.
+
+- **Events, Continuous Recording Timeline & Deep Links**
+  - Infinite-scrolling Events feed with camera, label, and time-range filters, annotated snapshots, retain/delete actions, and quick **View in Timeline** context jumps.
+  - Interactive **Recording Timeline** with a rolling trailing 24-hour window (`now - 24h → now`) and historical day picker, draggable `24h / 6h / 1h` time ruler, activity highlights, `-30s / +30s / Prev / Next` step chips, and segmented Frigate HLS VOD playback with automatic runtime fallback.
+  - Deep links (`aguet://event/<id>`, `aguet://camera/<name>`) for jumping straight from external webhook/Feishu notification cards into playback.
+
+- **LAN Camera Provisioning, System Telemetry & Frigate Config Studio**
+  - **ONVIF WS-Discovery** LAN scanner + manual RTSP camera wizard (auto-wires `go2rtc.streams` + `cameras.<name>` loopback restream so cameras are pulled only once), plus PTZ controls where supported.
+  - Real-time **System Pulse** dashboard (CPU, detector inference latency, storage usage, live `detect / record / snapshots / motion` toggles).
+  - Visual & raw YAML **Config Studio** backed by Frigate's modular config API (`config/validation` → diff preview → save & reload/restart).
+
+- **Built-in Open-Source Auto-Updater**
+  - Checks for new releases automatically via GitHub Releases (`latest.json` static manifest or GitHub Releases API) with in-app download progress and Android installer handoff.
+  - Supports custom update manifest URLs in **Settings → About → Update source** for self-hosted forks or mirrors.
+
+---
+
+## Requirements
+
+- **Android**: Android 7.0+ (`arm64-v8a`, 64-bit devices)
+- **Frigate NVR**: Frigate `0.16+` / `0.17+` / `0.18+` (port `8971` HTTPS with JWT auth recommended; port `5000` LAN HTTP also supported)
+
+---
+
+## Installation
+
+1. Download the latest `aguet-arm64-release.apk` from [**GitHub Releases**](https://github.com/aqeja/Aguet/releases/latest).
+2. Install the APK on your Android phone or tablet (enable *Install unknown apps* if prompted).
+3. Future updates can be installed directly inside the app under **Settings → About → Check for updates**.
+
+> You can verify APK integrity against `SHA256SUMS.txt` attached to each release.
+
+---
+
+## Building From Source
+
+### Prerequisites
+- Flutter `3.47+` (Dart `3.13+`)
+- Android SDK (API 36) & OpenJDK 17
+
+### Run Analysis & Tests
+```bash
+flutter pub get
+flutter analyze
+flutter test
+```
+
+### Build a Local Release APK
+```bash
+# Optional: configure Release signing (otherwise falls back to debug signing locally)
+cp android/key.properties.example android/key.properties
+# Edit android/key.properties with your own keystore path and credentials
+
+flutter build apk --release \
+  --target-platform android-arm64 \
+  --obfuscate \
+  --split-debug-info=build/app/outputs/symbols
+```
+
+### Customizing the In-App Update Source
+Official GitHub Releases builds automatically point to:
+```text
+https://github.com/aqeja/Aguet/releases/latest/download/latest.json
+```
+
+To point a custom build to your own fork or self-hosted mirror:
+```bash
+flutter build apk --release \
+  --target-platform android-arm64 \
+  --dart-define=AGUET_UPDATE_MANIFEST_URL=https://github.com/<owner>/<repo>/releases/latest/download/latest.json
+```
+
+Aguet's updater natively supports both:
+1. **Static `latest.json`** (recommended — zero API rate limit, bilingual release notes, optional `lanDownloadUrl`), generated by [`scripts/generate_update_manifest.py`](./scripts/generate_update_manifest.py).
+2. **GitHub Releases API** (`https://api.github.com/repos/<owner>/<repo>/releases/latest`).
+
+---
+
+## Automated GitHub Releases (Maintainers)
+
+This repository includes GitHub Actions workflows:
+- [`.github/workflows/ci.yml`](./.github/workflows/ci.yml): runs `flutter analyze` and `flutter test` on every push and pull request.
+- [`.github/workflows/release.yml`](./.github/workflows/release.yml): builds a signed `arm64-v8a` Release APK, generates `latest.json` and `SHA256SUMS.txt`, and publishes a GitHub Release whenever a version tag (`vX.Y.Z`) is pushed.
+
+### One-Time Signing Setup in GitHub Repository Secrets
+1. Generate a persistent Android Release Keystore (keep a secure backup; never commit it):
+   ```bash
+   keytool -genkey -v -keystore aguet-release.jks \
+     -keyalg RSA -keysize 2048 -validity 10000 -alias aguet
+   base64 -i aguet-release.jks | tr -d '\n'
+   ```
+2. Add the following secrets under **GitHub Repo → Settings → Secrets and variables → Actions**:
+   - `ANDROID_KEYSTORE_BASE64`
+   - `ANDROID_KEYSTORE_PASSWORD`
+   - `ANDROID_KEY_ALIAS`
+   - `ANDROID_KEY_PASSWORD`
+3. Bump `pubspec.yaml` and `lib/core/app_info/app_changelog.dart`, commit, and push a matching tag:
+   ```bash
+   git tag v0.5.0
+   git push origin main --tags
+   ```
+
+---
+
+## Project Structure
+
+```text
+Aguet/
+├── .github/workflows/        # CI & automated signed Android Release workflows
+├── android/                  # Android Gradle (Kotlin DSL) & native channels
+├── lib/
+│   ├── app/                  # Root app, Material 3 theme, GoRouter, adaptive shell
+│   ├── core/                 # Layout breakpoints, LAN/WAN router, TOFU TLS, updater, storage
+│   ├── l10n/                 # English & Simplified Chinese localization
+│   └── features/
+│       ├── live/             # Multi-camera grid, grouping, WebRTC/MSE/RTSP player
+│       ├── events/           # Events feed, detail view, interactive recording timeline
+│       ├── cameras/          # ONVIF discovery, RTSP provisioning, PTZ
+│       ├── settings/         # Config Studio, YAML editor, server & app settings
+│       └── system/           # System telemetry, detectors, storage, live toggles
+├── scripts/                  # Update manifest generator & developer utilities
+└── test/                     # Unit & widget test suites
+```
+
+---
+
+## Security & Privacy
+
+- Aguet connects **directly** to your Frigate server — there is no telemetry, analytics, or third-party cloud relay.
+- Credentials and JWTs are stored exclusively in Android Keystore (`flutter_secure_storage`).
+- See [SECURITY.md](./SECURITY.md) for TLS TOFU details and vulnerability reporting.
+
+---
+
+## License
+
+Aguet is free software licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see [LICENSE](./LICENSE) for details.

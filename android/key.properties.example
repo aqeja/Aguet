@@ -1,0 +1,16 @@
+# Copy this file to `android/key.properties` (git-ignored) for local Release signing.
+# Do NOT commit your real keystore or passwords to git.
+#
+# Generate a new release keystore once:
+#   keytool -genkey -v -keystore android/aguet-release.jks \
+#     -keyalg RSA -keysize 2048 -validity 10000 -alias aguet
+#
+# For GitHub Actions CI, store the base64-encoded keystore and credentials in
+# Repository Secrets:
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+#   ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+
+storeFile=aguet-release.jks
+storePassword=CHANGE_ME
+keyAlias=aguet
+keyPassword=CHANGE_ME
