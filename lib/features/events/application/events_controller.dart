@@ -672,9 +672,10 @@ void prewarmTopEventClips(
 
   for (final event in events) {
     if (!event.hasClip || event.id.isEmpty) continue;
-    // Skip brand-new events whose +10s post window hasn't finished recording yet.
+    // Wait for +10s post window plus Frigate's ~18s 10s-segment flush margin
+    // so client-side prewarm never races an incomplete trailing recording segment.
     final ageSec = (now.millisecondsSinceEpoch ~/ 1000) - event.startTime.round();
-    if (ageSec < 12) continue;
+    if (ageSec < 28) continue;
 
     final dedupeKey = '${connection.profile?.id ?? ''}::${event.id}::$modeTag';
     if (_prewarmedEventClipKeys.contains(dedupeKey)) {
