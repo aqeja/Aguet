@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 /// Latest documented release version matching `pubspec.yaml` on release builds.
-const String kLatestChangelogVersion = '0.4.42';
-const String kLatestChangelogBuild = '47';
+const String kLatestChangelogVersion = '0.4.43';
+const String kLatestChangelogBuild = '48';
 
 @immutable
 class AppChangelogEntry {
@@ -28,6 +28,22 @@ class AppChangelogEntry {
 
 /// Reverse-chronological release history displayed in Settings -> Changelog.
 const List<AppChangelogEntry> kAppChangelogEntries = <AppChangelogEntry>[
+  AppChangelogEntry(
+    version: '0.4.43',
+    date: '2026-12-26',
+    titleZh: '全局生命周期修复：彻底杜绝切 Tab 与后台续播及轮询泄漏',
+    titleEn: 'Global Lifecycle Fixes: Stop Background Playback & Polling Leaks',
+    highlightsZh: [
+      '修复在事件/录像时间轴播放视频时切换底部导航栏 Tab 或退到后台后，画面与声音仍在后台继续播放的问题；并对异步加载中的视频加了可见性门禁。',
+      '修复实时监控列表切离 Tab、打开全屏或锁屏退后台后，网格快照轮询、网格硬解解码器与屏幕常亮锁未及时释放的耗电问题。',
+      '全屏实时播放器退后台/锁屏时自动断开流媒体并释放常亮锁，后台挂起系统状态 WebSocket 并在回到前台后自动探测恢复 LAN/WAN 连接。',
+    ],
+    highlightsEn: [
+      'Fixed event and timeline videos continuing to play video and audio after switching tabs or backgrounding the app, with a visibility guard for in-flight media loads.',
+      'Fixed live camera grid cards keeping 1.5s snapshot polling, hardware decoders, and screen wakelocks active when switching away, opening fullscreen, or locking the screen.',
+      'Fullscreen live streams and wakelocks now release immediately in the background, while system pulse WebSockets suspend and LAN/WAN routing automatically recovers on resume.',
+    ],
+  ),
   AppChangelogEntry(
     version: '0.4.42',
     date: '2026-12-26',

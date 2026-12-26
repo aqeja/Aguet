@@ -1,7 +1,7 @@
 name: aguet
 description: "Aguet - Native Material 3 Flutter client for Frigate NVR."
 publish_to: 'none'
-version: 0.4.42+47
+version: 0.4.43+48
 environment:
   sdk: ^3.13.2
 
