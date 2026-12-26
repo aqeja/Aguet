@@ -78,11 +78,40 @@
 
 ## 安装方式
 
+### 方式一：直接下载 APK 安装
 1. 前往 [**GitHub Releases**](https://github.com/aqeja/Aguet/releases/latest) 下载最新的 `aguet-arm64-release.apk`。
 2. 在 Android 手机或平板上安装（如提示请允许「安装未知应用」）。
-3. 后续新版本可直接在应用内 **设置 → 关于 → 检查更新** 一键下载升级。
+3. 后续新版本可在应用内 **设置 → 关于 → 检查更新** 一键下载升级（纯内网设备可关闭自动检查）。
+
+### 方式二：通过 Obtainium 订阅安装与自动追踪更新
+Aguet 每个 Release 均提供固定文件名（`aguet-arm64-release.apk`），开箱兼容 [**Obtainium**](https://github.com/ImranR98/Obtainium)：
+1. 打开 Obtainium → 点击 **添加应用**。
+2. 输入仓库地址 `https://github.com/aqeja/Aguet`。
+3. 点击添加即可自动追踪并安装正式签名版 GitHub Releases。
 
 > 每个 Release 均附带 `SHA256SUMS.txt` 校验文件供验证安装包完整性。
+
+---
+
+## 常见问题（FAQ）
+
+**需要搭配 Home Assistant 才能用吗？**  
+不需要。Aguet 直接连接你的自托管 Frigate NVR，完全可独立使用，也与现有 Home Assistant 环境互不冲突。
+
+**支持哪些版本的 Frigate NVR？**  
+面向现代版本 Frigate（`0.16+`、`0.17+`、`0.18+`），完整支持 `8971` 端口 HTTPS + JWT 鉴权、模块化配置 API、`go2rtc` WebRTC/MSE 实时流与分片 HLS VOD 录像回放，同时也兼容内网 `5000` 端口。
+
+**支持 Frigate 默认自签名证书（`:8971`）和公网穿透吗？**  
+支持。首次连接自签名 HTTPS 时会展示证书 SHA-256 指纹供你确认并按服务器档案持久化固定（TOFU），绝不全局关闭证书校验；公网侧完整兼容 Nginx/Caddy 反代、Tailscale/WireGuard 组网及 FRP 穿透。
+
+**不授予安卓定位权限如何实现内外网自动切换？**  
+在 Wi-Fi 下默认通过约 300ms 快速内网探测判定连通性，内网不可达即无缝切换至外网 URL，全程零定位权限；同时也保留可选的 Wi-Fi SSID 辅助规则。
+
+**同 IP 多目 / 双目摄像头分组是怎么识别的？**  
+Aguet 会自动沿 `ffmpeg.inputs` 追踪 `go2rtc.streams` 环回流配置，识别同一设备 IP 下的多路镜头，支持合并为单卡片快捷切换镜头或独立平铺展示。
+
+**纯内网平板可以彻底关闭外网更新检查吗？**  
+可以。在 **设置 → 关于** 中关闭 **启动时自动检查更新** 后，应用将实现 100% 零外网请求；从源码编译时也可传入 `--dart-define=AGUET_ENABLE_UPDATER=false` 完整裁切内置更新器。
 
 ---
 

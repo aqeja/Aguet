@@ -78,11 +78,40 @@ English | [简体中文](./README_ZH.md)
 
 ## Installation
 
+### Option 1: Direct APK Download
 1. Download the latest `aguet-arm64-release.apk` from [**GitHub Releases**](https://github.com/aqeja/Aguet/releases/latest).
 2. Install the APK on your Android phone or tablet (enable *Install unknown apps* if prompted).
-3. Future updates can be installed directly inside the app under **Settings → About → Check for updates**.
+3. Future updates can be checked and installed directly inside **Settings → About → Check for Updates** (or disabled for offline/LAN-only installs).
+
+### Option 2: Install & Track Updates via Obtainium
+Aguet ships a stable release asset filename (`aguet-arm64-release.apk`) and works out of the box with [**Obtainium**](https://github.com/ImranR98/Obtainium):
+1. Open Obtainium → **Add App**.
+2. Paste `https://github.com/aqeja/Aguet`.
+3. Tap **Add** — Obtainium will automatically track and install signed GitHub Releases.
 
 > You can verify APK integrity against `SHA256SUMS.txt` attached to each release.
+
+---
+
+## FAQ
+
+**Does Aguet require Home Assistant?**  
+No. Aguet connects directly to your self-hosted Frigate NVR instance and works completely standalone (and alongside Home Assistant if you already run both).
+
+**Which Frigate NVR versions are supported?**  
+Aguet is built for modern Frigate (`0.16+`, `0.17+`, and `0.18+`), supporting port `8971` HTTPS with JWT cookie authentication, modular config APIs, `go2rtc` WebRTC/MSE streaming, and segmented HLS VOD playback. Port `5000` LAN HTTP is also supported.
+
+**Does it work with Frigate's self-signed HTTPS certificate (`:8971`) and WAN reverse proxies?**  
+Yes. On first connection to a self-signed certificate, Aguet shows its SHA-256 fingerprint for explicit Trust-On-First-Use (TOFU) pinning per server profile. It also works over Nginx/Caddy reverse proxies, Tailscale/WireGuard VPNs, FRP, and tunnels.
+
+**How does automatic LAN/WAN switching work without location permission?**  
+By default, Aguet runs a fast ~300ms LAN reachability probe when on Wi-Fi and falls back immediately to your WAN URL when unreachable — no Android location permission required. Optional Wi-Fi SSID hints remain available in server settings.
+
+**How does multi-lens / dual-channel camera grouping work?**  
+Aguet traces `ffmpeg.inputs` through `go2rtc.streams` loopback restreams to detect lenses sharing the same camera IP, letting you merge them into a single card with a quick lens switcher or tile them separately.
+
+**Can I disable update checks completely for air-gapped / LAN-only tablets?**  
+Yes. Toggle off **Auto-check updates on startup** under **Settings → About** for zero outbound requests, or build from source with `--dart-define=AGUET_ENABLE_UPDATER=false`.
 
 ---
 
