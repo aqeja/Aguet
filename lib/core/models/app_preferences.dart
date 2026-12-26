@@ -2,7 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum AppLanguagePreference { system, zh, en }
+enum AppLanguagePreference {
+  system,
+  en,
+  zh,
+  zhHant,
+  ja,
+  de,
+  fr,
+  es,
+}
 
 @immutable
 class AppPreferences {
@@ -18,8 +27,14 @@ class AppPreferences {
 
   Locale? get locale => switch (language) {
         AppLanguagePreference.system => null,
-        AppLanguagePreference.zh => const Locale('zh'),
         AppLanguagePreference.en => const Locale('en'),
+        AppLanguagePreference.zh => const Locale('zh'),
+        AppLanguagePreference.zhHant =>
+          const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+        AppLanguagePreference.ja => const Locale('ja'),
+        AppLanguagePreference.de => const Locale('de'),
+        AppLanguagePreference.fr => const Locale('fr'),
+        AppLanguagePreference.es => const Locale('es'),
       };
 
   AppPreferences copyWith({
@@ -84,6 +99,9 @@ class AppPreferencesNotifier extends Notifier<AppPreferences> {
   }
 
   static AppLanguagePreference _decodeLanguage(String? raw) {
+    if (raw == 'zh_Hant' || raw == 'zh-Hant') {
+      return AppLanguagePreference.zhHant;
+    }
     return AppLanguagePreference.values.firstWhere(
       (lang) => lang.name == raw,
       orElse: () => AppLanguagePreference.system,

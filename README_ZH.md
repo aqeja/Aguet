@@ -13,12 +13,26 @@
 
 ---
 
+## 界面预览
+
+### 手机端（Material 3 深色 / 浅色）
+
+| 实时监控 | 事件中心 | 录像时间轴 | 设置与多语言 |
+| :---: | :---: | :---: | :---: |
+| ![实时监控](./docs/screenshots/live_phone_dark.webp) | ![事件中心](./docs/screenshots/events_phone_dark.webp) | ![录像时间轴](./docs/screenshots/timeline_phone_dark.webp) | ![设置与多语言](./docs/screenshots/settings_phone_light.webp) |
+
+### 平板端自适应布局
+
+![平板实时监控](./docs/screenshots/live_tablet_dark.webp)
+
+---
+
 ## 核心特性
 
 - **Material 3 响应式体验（手机 & 平板）**
   - 原生支持 Android 12+ **Material You** 壁纸动态取色，提供冷灰蓝（Slate Blue）兜底配色与浅色 / 深色 / 跟随系统切换。
   - 自适应布局断点：手机底部 `NavigationBar`（`<600dp`）、折叠屏/中等屏 `NavigationRail`（`600–839dp`）、平板大屏展开式导航 + 双栏主从分屏（`≥840dp`）。
-  - 完整 **简体中文 / English** 双语支持，支持应用内即时切换。
+  - 完整 **7 种国际语言支持**（`English`、`简体中文`、`繁體中文`、`日本語`、`Deutsch`、`Français`、`Español`），支持跟随系统与应用内下拉即时切换。
 
 - **多服务器档案、TOFU 证书校验与内外网自动切换**
   - 支持配置多台 Frigate 服务器，账号密码与 JWT 会话仅存于 Android Keystore（`flutter_secure_storage`）。
@@ -42,9 +56,9 @@
   - **系统脉搏（System Pulse）** 实时面板：CPU、探测器推理耗时、存储占用与单摄像头实时开关（`detect / record / snapshots / motion`）。
   - 对接 Frigate 模块化配置 API 的 **可视化配置中心 + 原始 YAML 编辑器**（`config/validation` 校验 → 差异确认 → 保存并重载/重启）。
 
-- **开源内置自动更新**
-  - 原生对接 GitHub Releases（静态 `latest.json` 清单或 GitHub Releases API），支持应用内检查更新、下载进度展示与一键调起 Android 安装器。
-  - 可在 **设置 → 关于 → 更新源** 自定义第三方镜像或自托管更新清单地址。
+- **克制、可选的开源内置更新器**
+  - 原生对接 GitHub Releases（静态 `latest.json` 清单或 GitHub Releases API），后台静默检查并仅在「设置」角标提醒，绝不弹窗打断监控画面。
+  - 内置 **启动时自动检查更新** 开关（纯内网设备可彻底关闭实现零外网请求）、自定义更新源地址，以及面向 F-Droid / Play 商店的 `--dart-define=AGUET_ENABLE_UPDATER=false` 编译裁切开关。
 
 ---
 

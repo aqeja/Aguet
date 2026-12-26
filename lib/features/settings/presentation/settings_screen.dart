@@ -251,47 +251,36 @@ class _AppearanceCard extends StatelessWidget {
               style: Theme.of(context).textTheme.labelLarge,
             ),
             const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<AppLanguagePreference>(
-                showSelectedIcon: false,
-                style: _compactSegmentStyle,
-                segments: [
-                  ButtonSegment(
-                    value: AppLanguagePreference.system,
-                    label: Text(
-                      l10n.settingsLanguageSystem,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  ButtonSegment(
-                    value: AppLanguagePreference.zh,
-                    label: Text(
-                      l10n.settingsLanguageZh,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  ButtonSegment(
-                    value: AppLanguagePreference.en,
-                    label: Text(
-                      l10n.settingsLanguageEn,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-                selected: {prefs.language},
-                onSelectionChanged: (selection) {
-                  if (selection.isNotEmpty) {
-                    onLanguageChanged(selection.first);
-                  }
-                },
+            DropdownButtonFormField<AppLanguagePreference>(
+              key: ValueKey('language_dropdown_${prefs.language.name}'),
+              initialValue: prefs.language,
+              isExpanded: true,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.translate_rounded, size: 20),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
+              items: [
+                for (final option in AppLanguagePreference.values)
+                  DropdownMenuItem<AppLanguagePreference>(
+                    value: option,
+                    child: Text(
+                      l10n.languageDisplayName(option),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value != null && value != prefs.language) {
+                  onLanguageChanged(value);
+                }
+              },
             ),
             const Divider(height: 24),
             SwitchListTile(

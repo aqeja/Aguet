@@ -1,6 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../core/models/app_preferences.dart';
+import 'translations/translations_de.dart';
+import 'translations/translations_es.dart';
+import 'translations/translations_fr.dart';
+import 'translations/translations_ja.dart';
+import 'translations/translations_zh_hant.dart';
+
 class AppLocalizations {
   const AppLocalizations(this.locale);
 
@@ -9,7 +16,20 @@ class AppLocalizations {
   static const supportedLocales = <Locale>[
     Locale('en'),
     Locale('zh'),
+    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+    Locale('ja'),
+    Locale('de'),
+    Locale('fr'),
+    Locale('es'),
   ];
+
+  static const Map<String, Map<String, String>> _translationsByLocale = {
+    'zh_Hant': kTranslationsZhHant,
+    'ja': kTranslationsJa,
+    'de': kTranslationsDe,
+    'fr': kTranslationsFr,
+    'es': kTranslationsEs,
+  };
 
   static const LocalizationsDelegate<AppLocalizations> delegate =
       _AppLocalizationsDelegate();
@@ -20,9 +40,49 @@ class AppLocalizations {
     return result!;
   }
 
+  String get _localeKey {
+    final lang = locale.languageCode.toLowerCase();
+    if (lang == 'zh') {
+      final script = locale.scriptCode?.toLowerCase() ?? '';
+      final country = locale.countryCode?.toUpperCase() ?? '';
+      if (script == 'hant' ||
+          country == 'TW' ||
+          country == 'HK' ||
+          country == 'MO') {
+        return 'zh_Hant';
+      }
+      return 'zh';
+    }
+    return lang;
+  }
+
   bool get isZh => locale.languageCode.toLowerCase().startsWith('zh');
 
-  String _t(String en, String zh) => isZh ? zh : en;
+  String _t(String en, String zh) {
+    final key = _localeKey;
+    if (key == 'en') return en;
+    if (key == 'zh') return zh;
+    return _translationsByLocale[key]?[en] ?? en;
+  }
+
+  String _tf(String en, String zh, Map<String, String> params) {
+    var result = _t(en, zh);
+    params.forEach((k, v) {
+      result = result.replaceAll('{$k}', v);
+    });
+    return result;
+  }
+
+  String languageDisplayName(AppLanguagePreference pref) => switch (pref) {
+        AppLanguagePreference.system => settingsLanguageSystem,
+        AppLanguagePreference.en => 'English',
+        AppLanguagePreference.zh => '简体中文',
+        AppLanguagePreference.zhHant => '繁體中文',
+        AppLanguagePreference.ja => '日本語',
+        AppLanguagePreference.de => 'Deutsch',
+        AppLanguagePreference.fr => 'Français',
+        AppLanguagePreference.es => 'Español',
+      };
 
   String get appName => 'Aguet';
   String get appTagline => _t(
@@ -169,8 +229,8 @@ class AppLocalizations {
         '跟随 Android 12+ 系统壁纸动态取色（不支持或关闭时使用冷灰蓝主题）。',
       );
   String get settingsLanguage => _t('Language', '界面语言');
-  String get settingsLanguageSystem => _t('Auto', '自动');
-  String get settingsLanguageZh => '中文';
+  String get settingsLanguageSystem => _t('Follow System', '跟随系统');
+  String get settingsLanguageZh => '简体中文';
   String get settingsLanguageEn => 'English';
 
   String get settingsFrigateSection => _t('Frigate & Infrastructure', 'Frigate 与基础设施');
@@ -358,7 +418,7 @@ class AppLocalizations {
   String get eventsLoadMoreFailed =>
       _t('Failed to load more', '加载更早记录失败');
   String eventsAllLoadedCount(int count) =>
-      _t('All $count items loaded', '已加载全部 $count 条记录');
+      _tf('All {count} items loaded', '已加载全部 {count} 条记录', {'count': '$count'});
   String get reviewsEmptyTitle => _t('All caught up', '暂无待审核动态');
   String get reviewsEmptyDesc => _t(
         'No Frigate review items match your current filter.',
@@ -543,7 +603,7 @@ class AppLocalizations {
   String get systemPartialOfflineTitle => _t('Partial Cameras Offline', '部分通道离线');
   String get systemAllOfflineTitle => _t('All Cameras Offline', '全部通道离线');
   String systemOfflineCountChip(int count) =>
-      _t('$count offline', '$count 路离线');
+      _tf('{count} offline', '{count} 路离线', {'count': '$count'});
   String get systemCameraOfflineBadge => _t('Offline · 0 fps', '离线 · 0 fps');
   String get systemCameraOfflineHint => _t(
         'No video stream received. Switches will unlock once this camera reconnects.',
@@ -569,7 +629,7 @@ class AppLocalizations {
   // Cold-start & inline connection states
   String get liveConnecting => _t('Connecting', '正在连接');
   String liveSyncingCameras(int count) =>
-      _t('Syncing $count cameras', '同步 $count 路画面');
+      _tf('Syncing {count} cameras', '同步 {count} 路画面', {'count': '$count'});
   String get liveSyncingCameraConfig =>
       _t('Loading camera layout', '同步摄像头配置');
   String get liveOfflineBanner =>
@@ -595,7 +655,7 @@ class AppLocalizations {
   String get liveReorderReset => _t('Reset', '恢复默认');
   String get liveReorderDone => _t('Done', '完成');
   String liveReorderMergedSubtitle(int count) =>
-      _t('Merged · $count channels', '已合并 · $count 路镜头');
+      _tf('Merged · {count} channels', '已合并 · {count} 路镜头', {'count': '$count'});
 
   // About & Changelog
   String get settingsAboutSection => _t('About', '关于');
@@ -622,12 +682,12 @@ class AppLocalizations {
       _t('You are already on the latest version', '当前已是最新版本');
   String get updateAvailableTitle => _t('New Version Available', '发现新版本');
   String updateAvailableBanner(String version) =>
-      _t('Update available: $version', '有新版本可升级：$version');
+      _tf('Update available: {version}', '有新版本可升级：{version}', {'version': version});
   String get updateLaterAction => _t('Later', '稍后');
   String get updateDownloadUpgradeAction => _t('Upgrade Now', '立即下载升级');
   String get updateInstallNowAction => _t('Install Now', '立即安装');
   String updateDownloadingLabel(int percent) =>
-      _t('Downloading update... $percent%', '正在下载安装包... $percent%');
+      _tf('Downloading update... {percent}%', '正在下载安装包... {percent}%', {'percent': '$percent'});
   String get updatePermissionHint => _t(
         'Please allow Aguet to install app updates in Android settings, then tap Install Now.',
         '请在系统设置中允许 Aguet 安装未知应用，返回后点击「立即安装」即可升级。',
@@ -680,8 +740,14 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
   const _AppLocalizationsDelegate();
 
   @override
-  bool isSupported(Locale locale) =>
-      locale.languageCode == 'en' || locale.languageCode == 'zh';
+  bool isSupported(Locale locale) => const {
+        'en',
+        'zh',
+        'ja',
+        'de',
+        'fr',
+        'es',
+      }.contains(locale.languageCode.toLowerCase());
 
   @override
   Future<AppLocalizations> load(Locale locale) {

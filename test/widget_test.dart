@@ -296,9 +296,25 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('中文'));
+    // Open language dropdown and switch from English to Simplified Chinese
+    await tester.tap(find.byType(DropdownButtonFormField<AppLanguagePreference>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('简体中文').last);
     await tester.pumpAndSettle();
     expect(find.text('设置与系统'), findsOneWidget);
+
+    // Switch to Japanese via dropdown to verify additional open-source locales
+    await tester.tap(find.byType(DropdownButtonFormField<AppLanguagePreference>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('日本語').last);
+    await tester.pumpAndSettle();
+    expect(find.text('設定とシステム'), findsOneWidget);
+
+    // Switch back to Simplified Chinese and test Dark theme mode
+    await tester.tap(find.byType(DropdownButtonFormField<AppLanguagePreference>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('简体中文').last);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('深色'));
     await tester.pumpAndSettle();
@@ -663,9 +679,11 @@ void main() {
       final serversTile = find.text('Server Profiles & LAN/WAN Routing');
       await tester.scrollUntilVisible(
         serversTile,
-        200,
+        240,
         scrollable: find.byType(Scrollable).last,
       );
+      await tester.ensureVisible(serversTile);
+      await tester.pumpAndSettle();
       await tester.tap(serversTile);
       await tester.pumpAndSettle();
       expect(find.text('Edit'), findsOneWidget);
@@ -1074,6 +1092,30 @@ void main() {
     expect(ghRel!.version, '0.5.0');
     expect(ghRel.notesFor(false), ['Added user roles', 'Fixed audio']);
     expect(isRemoteVersionNewer(cur, ghRel), isTrue);
+  });
+
+  test('AppLocalizations resolves all 7 supported global locales cleanly', () {
+    const expectedTitles = <(Locale, String)>[
+      (Locale('en'), 'Settings & System'),
+      (Locale('zh'), '设置与系统'),
+      (Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '設定與系統'),
+      (Locale('ja'), '設定とシステム'),
+      (Locale('de'), 'Einstellungen & System'),
+      (Locale('fr'), 'Paramètres et système'),
+      (Locale('es'), 'Ajustes y sistema'),
+    ];
+    for (final (locale, expected) in expectedTitles) {
+      expect(AppLocalizations.delegate.isSupported(locale), isTrue);
+      final l10n = AppLocalizations(locale);
+      expect(l10n.settingsTitle, isNotEmpty);
+      expect(l10n.liveSyncingCameras(4), contains('4'));
+      expect(l10n.updateDownloadingLabel(55), contains('55%'));
+      if (locale.languageCode != 'en') {
+        expect(l10n.settingsTitle, isNot('Settings & System'));
+      } else {
+        expect(l10n.settingsTitle, expected);
+      }
+    }
   });
 }
 

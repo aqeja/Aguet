@@ -13,12 +13,26 @@ English | [简体中文](./README_ZH.md)
 
 ---
 
+## Screenshots
+
+### Phone (Dark & Light Material 3)
+
+| Live View | Events Feed | Recording Timeline | Settings & Languages |
+| :---: | :---: | :---: | :---: |
+| ![Live View](./docs/screenshots/live_phone_dark.webp) | ![Events Feed](./docs/screenshots/events_phone_dark.webp) | ![Recording Timeline](./docs/screenshots/timeline_phone_dark.webp) | ![Settings](./docs/screenshots/settings_phone_light.webp) |
+
+### Tablet Adaptive Layout
+
+![Tablet Live View](./docs/screenshots/live_tablet_dark.webp)
+
+---
+
 ## Key Features
 
 - **Adaptive Material 3 UI (Phone & Tablet)**
   - Android 12+ **Material You** dynamic color with a Slate Blue fallback palette and Light / Dark / System theme modes.
   - Responsive layout breakpoints: bottom `NavigationBar` on phones (`<600dp`), `NavigationRail` on foldables/medium screens (`600–839dp`), and extended rail + two-pane master-detail layouts on tablets (`≥840dp`).
-  - Full **English & Simplified Chinese** localization (follows system language with instant in-app switching).
+  - Full **7-language localization** (`English`, `简体中文`, `繁體中文`, `日本語`, `Deutsch`, `Français`, `Español`) with instant in-app dropdown switching and system-locale following.
 
 - **Multi-Server Profiles, TOFU TLS & Automatic LAN/WAN Routing**
   - Store multiple Frigate server profiles with credentials encrypted via Android Keystore (`flutter_secure_storage`).
@@ -42,9 +56,9 @@ English | [简体中文](./README_ZH.md)
   - Real-time **System Pulse** dashboard (CPU, detector inference latency, storage usage, live `detect / record / snapshots / motion` toggles).
   - Visual & raw YAML **Config Studio** backed by Frigate's modular config API (`config/validation` → diff preview → save & reload/restart).
 
-- **Built-in Open-Source Auto-Updater**
-  - Checks for new releases automatically via GitHub Releases (`latest.json` static manifest or GitHub Releases API) with in-app download progress and Android installer handoff.
-  - Supports custom update manifest URLs in **Settings → About → Update source** for self-hosted forks or mirrors.
+- **Quiet, Optional Open-Source Updater**
+  - Checks for new releases quietly via GitHub Releases (`latest.json` static manifest or GitHub Releases API) and displays only a non-intrusive badge on Settings — never interrupts live monitoring with popups.
+  - Includes an **Auto-check updates on startup** toggle (disable for 100% offline/LAN-only installs), custom update manifest URL support, and a build-time `--dart-define=AGUET_ENABLE_UPDATER=false` switch for app-store builds.
 
 ---
 
