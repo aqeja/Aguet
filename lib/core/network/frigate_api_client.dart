@@ -1046,9 +1046,12 @@ class FrigateApiClient implements FrigateClient {
 
   /// Sends a lightweight authenticated `HEAD` request to trigger server-side
   /// clip pre-warming without downloading the video body.
-  Future<void> prewarmMediaUrl(String urlOrPath) async {
+  ///
+  /// Returns the HTTP status code when the server replied, or `null` on
+  /// network/timeout errors.
+  Future<int?> prewarmMediaUrl(String urlOrPath) async {
     try {
-      await _authedRequest<void>(
+      final resp = await _authedRequest<void>(
         (headers) => _dio.head<void>(
           urlOrPath,
           options: Options(
@@ -1059,8 +1062,12 @@ class FrigateApiClient implements FrigateClient {
         ),
         allowRelogin: false,
       );
+      return resp.statusCode;
+    } on FrigateApiException catch (e) {
+      return e.statusCode;
     } catch (_) {
       // Strictly best-effort background pre-warm.
+      return null;
     }
   }
 

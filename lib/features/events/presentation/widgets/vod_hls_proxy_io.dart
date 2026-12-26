@@ -126,6 +126,8 @@ class FrigateVodHlsProxy {
       await probe.drain<void>();
       if (probe.statusCode != HttpStatus.ok &&
           probe.statusCode != HttpStatus.partialContent) {
+        _lastUpstreamStatusCode = probe.statusCode;
+        _lastUpstreamError = 'Upstream HTTP ${probe.statusCode}';
         throw HttpException(
           'Compressed clip endpoint returned HTTP ${probe.statusCode}',
         );

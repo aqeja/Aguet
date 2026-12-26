@@ -16,6 +16,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../live/streaming/adaptive_camera_player.dart';
 import '../../../live/streaming/media_kit_player_view.dart';
 import '../../../live/streaming/mpv_options.dart';
+import '../../application/events_controller.dart';
 import 'clip_temp_file.dart';
 import 'vod_hls_proxy.dart';
 import 'web_clip_video.dart';
@@ -229,17 +230,22 @@ class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer>
     _branchRouteObserver = ref.read(branchRouteObserverProvider);
     final connection = ref.read(connectionControllerProvider);
     final isLan = connection.routeMode == ActiveRouteMode.lan;
+    final clipProxySupported = readClipProxySupport(
+      ref.read(clipProxySupportProvider),
+      connection.activeBaseUrl,
+    );
     // On LAN: prefer lossless ~0.2s `remuxClipUrl` (Original) when available;
     // on WAN (5G): default to compact VAAPI 1080p `compressedClipUrl` for short
     // event clips (`preferStandardClip == true`), while multi-minute timeline
     // windows stream directly via segmented HLS VOD.
-    _useCompressed = shouldDefaultToCompressedClip(
-      isWeb: kIsWeb,
-      isLan: isLan,
-      preferStandardClip: widget.preferStandardClip,
-      hasCompressedUrl: widget.compressedClipUrl != null,
-      hasRemuxUrl: widget.remuxClipUrl != null,
-    );
+    _useCompressed = clipProxySupported != false &&
+        shouldDefaultToCompressedClip(
+          isWeb: kIsWeb,
+          isLan: isLan,
+          preferStandardClip: widget.preferStandardClip,
+          hasCompressedUrl: widget.compressedClipUrl != null,
+          hasRemuxUrl: widget.remuxClipUrl != null,
+        );
     _init();
   }
 
@@ -279,18 +285,23 @@ class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer>
         oldWidget.compressedClipUrl != widget.compressedClipUrl) {
       final connection = ref.read(connectionControllerProvider);
       final isLan = connection.routeMode == ActiveRouteMode.lan;
+      final clipProxySupported = readClipProxySupport(
+        ref.read(clipProxySupportProvider),
+        connection.activeBaseUrl,
+      );
       _failedTiers.clear();
       _activeSourceTier = _PlaybackSourceTier.none;
       setState(() {
         _error = null;
         _usedFallbackUrl = false;
-        _useCompressed = shouldDefaultToCompressedClip(
-          isWeb: kIsWeb,
-          isLan: isLan,
-          preferStandardClip: widget.preferStandardClip,
-          hasCompressedUrl: widget.compressedClipUrl != null,
-          hasRemuxUrl: widget.remuxClipUrl != null,
-        );
+        _useCompressed = clipProxySupported != false &&
+            shouldDefaultToCompressedClip(
+              isWeb: kIsWeb,
+              isLan: isLan,
+              preferStandardClip: widget.preferStandardClip,
+              hasCompressedUrl: widget.compressedClipUrl != null,
+              hasRemuxUrl: widget.remuxClipUrl != null,
+            );
         _hasCompleted = false;
         _isScrubbing = false;
         _pendingSeekTarget = null;
@@ -545,6 +556,8 @@ class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer>
     }
     final connection = ref.read(connectionControllerProvider);
     final profile = connection.profile;
+    final activeBaseUrl = connection.activeBaseUrl;
+    final supportNotifier = ref.read(clipProxySupportProvider.notifier);
 
     final proxy = FrigateVodHlsProxy(
       vodBaseUrl: url,
@@ -555,6 +568,11 @@ class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer>
     );
     try {
       final localUrl = await proxy.startDirectStream(url);
+      recordClipProxyProbeResult(
+        supportNotifier,
+        baseUrl: activeBaseUrl,
+        statusCode: 200,
+      );
       if (_disposed || gen != _loadGeneration) {
         unawaited(proxy.close());
         return null;
@@ -562,6 +580,11 @@ class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer>
       _vodProxy = proxy;
       return localUrl;
     } catch (e) {
+      recordClipProxyProbeResult(
+        supportNotifier,
+        baseUrl: activeBaseUrl,
+        statusCode: proxy.lastUpstreamStatusCode,
+      );
       unawaited(proxy.close());
       debugPrint('[Aguet $tag] $url unavailable ($e), trying next source');
       return null;
@@ -698,9 +721,23 @@ class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer>
     }
 
     try {
+      final activeBaseUrl =
+          ref.read(connectionControllerProvider).activeBaseUrl;
+      bool isClipProxyKnownUnsupported() =>
+          readClipProxySupport(
+            ref.read(clipProxySupportProvider),
+            activeBaseUrl,
+          ) ==
+          false;
+
+      if (isClipProxyKnownUnsupported() && _useCompressed && mounted) {
+        setState(() => _useCompressed = false);
+      }
+
       // 1. WAN / 1080p selected: VAAPI hardware-encoded single-file `+faststart`
       //    1080p MP4 (~2.5-3MB, pre-warmed for recent events).
-      if (_useCompressed &&
+      if (!isClipProxyKnownUnsupported() &&
+          _useCompressed &&
           widget.compressedClipUrl != null &&
           !_failedTiers.contains(_PlaybackSourceTier.compressed)) {
         final compressedUrl = await _tryStartDirectClipProxy(
@@ -725,7 +762,8 @@ class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer>
 
       // 2. LAN / Original selected: zero-reencode lossless 3K `+faststart` MP4
       //    (`mode=remux`, ~0.2s on server, rock-solid exact duration & seeking).
-      if (!_useCompressed &&
+      if (!isClipProxyKnownUnsupported() &&
+          !_useCompressed &&
           widget.remuxClipUrl != null &&
           !_failedTiers.contains(_PlaybackSourceTier.remux)) {
         final remuxUrl = await _tryStartDirectClipProxy(
@@ -745,8 +783,8 @@ class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer>
         _failedTiers.add(_PlaybackSourceTier.remux);
       }
 
-      // 3. Primary engine for multi-minute timeline windows & fallback for
-      //    servers without `clip-proxy`: Frigate nginx-vod HLS via local proxy.
+      // 3. Primary engine for multi-minute timeline windows & standard Frigate
+      //    servers without optional `clip-proxy`: Frigate nginx-vod HLS.
       if (!_failedTiers.contains(_PlaybackSourceTier.vodHls)) {
         final vodPlaylistUrl = await _tryStartVodProxy(gen);
         if (_disposed || gen != _loadGeneration) return;
@@ -763,7 +801,8 @@ class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer>
       }
 
       // 4. If raw VOD returned 404, try the 1080p endpoint as fallback.
-      if (!_useCompressed &&
+      if (!isClipProxyKnownUnsupported() &&
+          !_useCompressed &&
           widget.compressedClipUrl != null &&
           !_failedTiers.contains(_PlaybackSourceTier.compressed)) {
         final fallbackCompressedUrl = await _tryStartDirectClipProxy(
@@ -1259,7 +1298,13 @@ class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer>
                     ),
                     const Spacer(),
                   ],
-                  if (!kIsWeb && widget.compressedClipUrl != null)
+                  if (!kIsWeb &&
+                      widget.compressedClipUrl != null &&
+                      readClipProxySupport(
+                            ref.watch(clipProxySupportProvider),
+                            ref.watch(connectionControllerProvider).activeBaseUrl,
+                          ) !=
+                          false)
                     TextButton(
                       style: TextButton.styleFrom(
                         foregroundColor: _useCompressed

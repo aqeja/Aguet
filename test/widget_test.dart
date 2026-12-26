@@ -19,6 +19,7 @@ import 'package:aguet/core/storage/home_snapshot_cache.dart';
 import 'package:aguet/core/storage/secure_credential_store.dart';
 import 'package:aguet/core/system/app_lifecycle.dart';
 import 'package:aguet/core/widgets/aguet_brand_icon.dart';
+import 'package:aguet/features/events/application/events_controller.dart';
 import 'package:aguet/features/live/presentation/fullscreen_camera_screen.dart';
 import 'package:aguet/features/live/presentation/widgets/live_telemetry_strip.dart';
 import 'package:aguet/features/live/streaming/adaptive_camera_player.dart';
@@ -1218,6 +1219,56 @@ void main() {
         isRouteCurrent: true,
       ),
       isFalse,
+    );
+  });
+
+  test('clipProxySupportProvider caches 404 vanilla Frigate vs 200 optional clip-proxy per server', () {
+    expect(resolveClipProxyCapabilityFromStatus(200), isTrue);
+    expect(resolveClipProxyCapabilityFromStatus(206), isTrue);
+    expect(resolveClipProxyCapabilityFromStatus(404), isFalse);
+    expect(resolveClipProxyCapabilityFromStatus(405), isFalse);
+    expect(resolveClipProxyCapabilityFromStatus(501), isFalse);
+    // Transient 5xx/401/network errors should not permanently disable probing
+    expect(resolveClipProxyCapabilityFromStatus(502), isNull);
+    expect(resolveClipProxyCapabilityFromStatus(401), isNull);
+    expect(resolveClipProxyCapabilityFromStatus(null), isNull);
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final notifier = container.read(clipProxySupportProvider.notifier);
+    expect(
+      readClipProxySupport(
+        container.read(clipProxySupportProvider),
+        'https://frigate.example.com/',
+      ),
+      isNull,
+    );
+
+    recordClipProxyProbeResult(
+      notifier,
+      baseUrl: 'https://frigate.example.com/',
+      statusCode: 404,
+    );
+    expect(
+      readClipProxySupport(
+        container.read(clipProxySupportProvider),
+        'https://frigate.example.com',
+      ),
+      isFalse,
+    );
+
+    recordClipProxyProbeResult(
+      notifier,
+      baseUrl: 'https://accel.example.com:8971',
+      statusCode: 200,
+    );
+    expect(
+      readClipProxySupport(
+        container.read(clipProxySupportProvider),
+        'https://accel.example.com:8971/',
+      ),
+      isTrue,
     );
   });
 }

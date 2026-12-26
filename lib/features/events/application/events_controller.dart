@@ -650,8 +650,50 @@ String buildPaddedEventRemuxClipUrl(
 
 final Set<String> _prewarmedEventClipKeys = <String>{};
 
+/// Per-server capability cache for the optional `/api/aguet/clip` endpoint,
+/// keyed by normalized `activeBaseUrl`.
+///
+/// - `null` (absent): not probed yet for this base URL
+/// - `true`: optional `clip-proxy` responded `200`/`206`
+/// - `false`: standard Frigate responded `404`/`405`/`501`; skip future
+///   `/api/aguet/clip` probes/prewarms and stream Frigate `/vod/...` directly.
+final clipProxySupportProvider =
+    StateProvider<Map<String, bool>>((ref) => const <String, bool>{});
+
+bool? readClipProxySupport(Map<String, bool> map, String? baseUrl) {
+  if (baseUrl == null || baseUrl.trim().isEmpty) return null;
+  return map[ServerProfile.normalizeBaseUrl(baseUrl)];
+}
+
+bool? resolveClipProxyCapabilityFromStatus(int? statusCode) {
+  if (statusCode == null) return null;
+  if (statusCode == 200 || statusCode == 206) return true;
+  if (statusCode == 404 || statusCode == 405 || statusCode == 501) return false;
+  return null;
+}
+
+void recordClipProxyProbeResult(
+  StateController<Map<String, bool>> notifier, {
+  required String? baseUrl,
+  required int? statusCode,
+}) {
+  if (baseUrl == null || baseUrl.trim().isEmpty) return;
+  final supported = resolveClipProxyCapabilityFromStatus(statusCode);
+  if (supported == null) return;
+  final key = ServerProfile.normalizeBaseUrl(baseUrl);
+  final current = notifier.state;
+  if (current[key] == supported) return;
+  notifier.state = <String, bool>{
+    ...current,
+    key: supported,
+  };
+}
+
 /// Silently triggers `HEAD` pre-warming on `clip-proxy` for the newest 2
 /// visible events matching the active LAN (`remux`) or WAN (`transcode`) route.
+///
+/// Automatically becomes a no-op on standard Frigate servers once the first
+/// probe observes HTTP 404.
 void prewarmTopEventClips(
   WidgetRef ref,
   List<FrigateEventItem> events, {
@@ -664,6 +706,15 @@ void prewarmTopEventClips(
   if (!connection.isConnected || baseUrl == null || client is! FrigateApiClient) {
     return;
   }
+
+  final supportMap = ref.read(clipProxySupportProvider);
+  final clipProxySupported = readClipProxySupport(supportMap, baseUrl);
+  if (clipProxySupported == false) return;
+
+  final supportNotifier = ref.read(clipProxySupportProvider.notifier);
+  // Before capability is confirmed, probe at most 1 event to avoid issuing
+  // redundant 404s against standard Frigate servers.
+  final effectiveMaxCount = clipProxySupported == true ? maxCount : 1;
 
   final isLan = connection.routeMode == ActiveRouteMode.lan;
   final modeTag = isLan ? 'remux' : 'transcode';
@@ -680,7 +731,7 @@ void prewarmTopEventClips(
     final dedupeKey = '${connection.profile?.id ?? ''}::${event.id}::$modeTag';
     if (_prewarmedEventClipKeys.contains(dedupeKey)) {
       triggered++;
-      if (triggered >= maxCount) break;
+      if (triggered >= effectiveMaxCount) break;
       continue;
     }
 
@@ -692,10 +743,18 @@ void prewarmTopEventClips(
     final url = isLan
         ? buildPaddedEventRemuxClipUrl(baseUrl, event, now: now)
         : buildPaddedEventCompressedClipUrl(baseUrl, event, now: now);
-    unawaited(client.prewarmMediaUrl(url));
+    unawaited(
+      client.prewarmMediaUrl(url).then((statusCode) {
+        recordClipProxyProbeResult(
+          supportNotifier,
+          baseUrl: baseUrl,
+          statusCode: statusCode,
+        );
+      }),
+    );
 
     triggered++;
-    if (triggered >= maxCount) break;
+    if (triggered >= effectiveMaxCount) break;
   }
 }
 
