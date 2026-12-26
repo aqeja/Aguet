@@ -15,15 +15,22 @@
 
 ## 界面预览
 
-### 手机端（Material 3 深色 / 浅色）
+### 手机端
 
-| 实时监控 | 事件中心 | 录像时间轴 | 设置与多语言 |
-| :---: | :---: | :---: | :---: |
-| ![实时监控](./docs/screenshots/live_phone_dark.webp) | ![事件中心](./docs/screenshots/events_phone_dark.webp) | ![录像时间轴](./docs/screenshots/timeline_phone_dark.webp) | ![设置与多语言](./docs/screenshots/settings_phone_light.webp) |
+<table>
+  <tr>
+    <td align="center" width="25%"><b>实时监控</b><br><br><img src="./docs/screenshots/live_phone_dark.webp" alt="实时监控" width="210"></td>
+    <td align="center" width="25%"><b>事件中心</b><br><br><img src="./docs/screenshots/events_phone_dark.webp" alt="事件中心" width="210"></td>
+    <td align="center" width="25%"><b>录像时间轴</b><br><br><img src="./docs/screenshots/timeline_phone_dark.webp" alt="录像时间轴" width="210"></td>
+    <td align="center" width="25%"><b>设置与多语言</b><br><br><img src="./docs/screenshots/settings_phone_dark.webp" alt="设置与多语言" width="210"></td>
+  </tr>
+</table>
 
 ### 平板端自适应布局
 
-![平板实时监控](./docs/screenshots/live_tablet_dark.webp)
+<p align="center">
+  <img src="./docs/screenshots/live_tablet_dark.webp" alt="平板实时监控" width="820">
+</p>
 
 ---
 

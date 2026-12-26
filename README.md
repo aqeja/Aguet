@@ -15,15 +15,22 @@ English | [简体中文](./README_ZH.md)
 
 ## Screenshots
 
-### Phone (Dark & Light Material 3)
+### Phone
 
-| Live View | Events Feed | Recording Timeline | Settings & Languages |
-| :---: | :---: | :---: | :---: |
-| ![Live View](./docs/screenshots/live_phone_dark.webp) | ![Events Feed](./docs/screenshots/events_phone_dark.webp) | ![Recording Timeline](./docs/screenshots/timeline_phone_dark.webp) | ![Settings](./docs/screenshots/settings_phone_light.webp) |
+<table>
+  <tr>
+    <td align="center" width="25%"><b>Live View</b><br><br><img src="./docs/screenshots/live_phone_dark.webp" alt="Live View" width="210"></td>
+    <td align="center" width="25%"><b>Events Feed</b><br><br><img src="./docs/screenshots/events_phone_dark.webp" alt="Events Feed" width="210"></td>
+    <td align="center" width="25%"><b>Timeline</b><br><br><img src="./docs/screenshots/timeline_phone_dark.webp" alt="Recording Timeline" width="210"></td>
+    <td align="center" width="25%"><b>Settings</b><br><br><img src="./docs/screenshots/settings_phone_dark.webp" alt="Settings" width="210"></td>
+  </tr>
+</table>
 
 ### Tablet Adaptive Layout
 
-![Tablet Live View](./docs/screenshots/live_tablet_dark.webp)
+<p align="center">
+  <img src="./docs/screenshots/live_tablet_dark.webp" alt="Tablet Live View" width="820">
+</p>
 
 ---
 
