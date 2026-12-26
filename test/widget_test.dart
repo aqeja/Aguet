@@ -1012,7 +1012,11 @@ void main() {
 
       expect(find.text(kFallbackAppVersion.fullLabel), findsOneWidget);
       expect(find.text('检查更新'), findsOneWidget);
+      expect(find.text('启动时自动检查更新'), findsOneWidget);
       expect(find.text('更新日志'), findsOneWidget);
+
+      await tester.tap(find.text('启动时自动检查更新'));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.text('更新日志'));
       await tester.pumpAndSettle();

@@ -10,7 +10,6 @@ import '../../core/models/connection_state.dart';
 import '../../core/network/connection_controller.dart';
 import '../../core/system/screen_wakelock.dart';
 import '../../core/widgets/aguet_brand_icon.dart';
-import '../../features/settings/presentation/widgets/app_update_dialog.dart';
 import '../../features/settings/presentation/widgets/tofu_cert_dialog.dart';
 import '../../l10n/app_localizations.dart';
 import '../router.dart';
@@ -54,8 +53,6 @@ class AguetAdaptiveShell extends ConsumerStatefulWidget {
 class _AguetAdaptiveShellState extends ConsumerState<AguetAdaptiveShell> {
   bool _showingTofuDialog = false;
   String? _lastPromptedFingerprint;
-  bool _showingUpdateSheet = false;
-  String? _lastPromptedUpdateTag;
   DateTime? _lastRootBackPressAt;
 
   void _syncActiveBranch(int index) {
@@ -175,31 +172,11 @@ class _AguetAdaptiveShellState extends ConsumerState<AguetAdaptiveShell> {
     }
   }
 
-  Future<void> _maybePromptAppUpdate(AppUpdateState next) async {
-    final release = next.latestRelease;
-    if (!next.shouldPromptUser || release == null) return;
-    if (_showingUpdateSheet || _lastPromptedUpdateTag == release.versionTag) {
-      return;
-    }
-    _showingUpdateSheet = true;
-    _lastPromptedUpdateTag = release.versionTag;
-    try {
-      if (!mounted) return;
-      await showAppUpdateSheet(context);
-    } finally {
-      _showingUpdateSheet = false;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     ref.listen<ActiveConnectionState>(
       connectionControllerProvider,
       (_, next) => _maybePromptTofu(next),
-    );
-    ref.listen<AppUpdateState>(
-      appUpdaterProvider,
-      (_, next) => _maybePromptAppUpdate(next),
     );
 
     final l10n = context.l10n;

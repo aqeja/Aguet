@@ -100,6 +100,8 @@ class SettingsScreen extends ConsumerWidget {
       l10n: l10n,
       versionInfo: versionInfo,
       updateState: updateState,
+      onAutoCheckChanged: (enabled) =>
+          ref.read(appUpdaterProvider.notifier).setAutoCheckEnabled(enabled),
       onCheckUpdate: handleCheckUpdate,
       onOpenUpdateSheet: () => showAppUpdateSheet(context),
       onEditUpdateSource: () => showUpdateSourceDialog(context, ref),
@@ -433,6 +435,7 @@ class _AboutCard extends StatelessWidget {
     required this.l10n,
     required this.versionInfo,
     required this.updateState,
+    required this.onAutoCheckChanged,
     required this.onCheckUpdate,
     required this.onOpenUpdateSheet,
     required this.onEditUpdateSource,
@@ -442,6 +445,7 @@ class _AboutCard extends StatelessWidget {
   final AppLocalizations l10n;
   final AppVersionInfo versionInfo;
   final AppUpdateState updateState;
+  final ValueChanged<bool> onAutoCheckChanged;
   final VoidCallback onCheckUpdate;
   final VoidCallback onOpenUpdateSheet;
   final VoidCallback onEditUpdateSource;
@@ -508,156 +512,188 @@ class _AboutCard extends StatelessWidget {
               ],
             ),
           ),
-          if (hasUpdate) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
-              child: Material(
-                color: colorScheme.primaryContainer.withValues(alpha: 0.65),
-                borderRadius: BorderRadius.circular(12),
-                child: InkWell(
+          if (kBuildEnableInAppUpdater) ...[
+            if (hasUpdate) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
+                child: Material(
+                  color: colorScheme.primaryContainer.withValues(alpha: 0.65),
                   borderRadius: BorderRadius.circular(12),
-                  onTap: onOpenUpdateSheet,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.system_update_rounded,
-                          size: 18,
-                          color: colorScheme.onPrimaryContainer,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            l10n.updateAvailableBanner(
-                              updateState.latestRelease!.fullLabel,
-                            ),
-                            style: textTheme.labelMedium?.copyWith(
-                              color: colorScheme.onPrimaryContainer,
-                              fontWeight: FontWeight.w700,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: onOpenUpdateSheet,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.system_update_rounded,
+                            size: 18,
+                            color: colorScheme.onPrimaryContainer,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              l10n.updateAvailableBanner(
+                                updateState.latestRelease!.fullLabel,
+                              ),
+                              style: textTheme.labelMedium?.copyWith(
+                                color: colorScheme.onPrimaryContainer,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton.tonal(
-                          style: FilledButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
+                          const SizedBox(width: 8),
+                          FilledButton.tonal(
+                            style: FilledButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 4,
+                              ),
                             ),
+                            onPressed: onOpenUpdateSheet,
+                            child: Text(l10n.updateDownloadUpgradeAction),
                           ),
-                          onPressed: onOpenUpdateSheet,
-                          child: Text(l10n.updateDownloadUpgradeAction),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
+            ],
+            Divider(
+              height: 1,
+              indent: 18,
+              endIndent: 18,
+              color: colorScheme.outlineVariant.withValues(alpha: 0.45),
             ),
-          ],
-          Divider(
-            height: 1,
-            indent: 18,
-            endIndent: 18,
-            color: colorScheme.outlineVariant.withValues(alpha: 0.45),
-          ),
-          InkWell(
-            onTap: isChecking
-                ? null
-                : (hasUpdate ? onOpenUpdateSheet : onCheckUpdate),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer
-                              .withValues(alpha: 0.7),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: isChecking
-                            ? Padding(
-                                padding: const EdgeInsets.all(9),
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+            InkWell(
+              onTap: isChecking
+                  ? null
+                  : (hasUpdate ? onOpenUpdateSheet : onCheckUpdate),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: colorScheme.primaryContainer
+                                .withValues(alpha: 0.7),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: isChecking
+                              ? Padding(
+                                  padding: const EdgeInsets.all(9),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: colorScheme.onPrimaryContainer,
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.system_update_rounded,
+                                  size: 18,
                                   color: colorScheme.onPrimaryContainer,
                                 ),
-                              )
-                            : Icon(
-                                Icons.system_update_rounded,
-                                size: 18,
-                                color: colorScheme.onPrimaryContainer,
-                              ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          l10n.checkUpdateTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
                         ),
-                      ),
-                      if (hasUpdate) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colorScheme.tertiaryContainer,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
+                        const SizedBox(width: 12),
+                        Expanded(
                           child: Text(
-                            updateState.latestRelease!.fullLabel,
-                            style: textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: colorScheme.onTertiaryContainer,
+                            l10n.checkUpdateTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 4),
-                      ],
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        tooltip: l10n.updateSourceTooltip,
-                        icon: Icon(
-                          Icons.link_rounded,
-                          size: 18,
-                          color: colorScheme.onSurfaceVariant,
+                        if (hasUpdate) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colorScheme.tertiaryContainer,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              updateState.latestRelease!.fullLabel,
+                              style: textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: colorScheme.onTertiaryContainer,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: l10n.updateSourceTooltip,
+                          icon: Icon(
+                            Icons.link_rounded,
+                            size: 18,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          onPressed: onEditUpdateSource,
                         ),
-                        onPressed: onEditUpdateSource,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    isChecking
-                        ? l10n.updateCheckingHint
-                        : (!updateState.isConfigured
-                            ? l10n.updateNotConfiguredHint
-                            : l10n.checkUpdateSubtitle),
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                      height: 1.4,
+                      ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 8),
+                    Text(
+                      isChecking
+                          ? l10n.updateCheckingHint
+                          : (!updateState.isConfigured
+                              ? l10n.updateNotConfiguredHint
+                              : l10n.checkUpdateSubtitle),
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
+            Divider(
+              height: 1,
+              indent: 18,
+              endIndent: 18,
+              color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+            ),
+            SwitchListTile.adaptive(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 4,
+              ),
+              title: Text(
+                l10n.updateAutoCheckTitle,
+                style: textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  l10n.updateAutoCheckSubtitle,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+              value: updateState.autoCheckEnabled,
+              onChanged: onAutoCheckChanged,
+            ),
+          ],
           Divider(
             height: 1,
             indent: 18,

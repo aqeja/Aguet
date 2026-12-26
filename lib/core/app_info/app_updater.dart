@@ -9,6 +9,14 @@ import '../models/app_preferences.dart';
 import 'app_update_installer.dart';
 import 'app_version_info.dart';
 
+/// Compile-time toggle allowing distribution channels that prohibit self-update
+/// (e.g. Google Play or F-Droid) to disable the in-app updater completely via
+/// `--dart-define=AGUET_ENABLE_UPDATER=false`.
+const bool kBuildEnableInAppUpdater = bool.fromEnvironment(
+  'AGUET_ENABLE_UPDATER',
+  defaultValue: true,
+);
+
 /// Default open-source update manifest hosted on GitHub Releases (static asset
 /// download — no GitHub API rate limit, supports bilingual release notes).
 /// Can be overridden at build time via `--dart-define=AGUET_UPDATE_MANIFEST_URL=...`
@@ -26,6 +34,7 @@ const String kBuildUpdateLanManifestUrl = String.fromEnvironment(
   defaultValue: '',
 );
 
+const _kAutoCheckUpdatesKey = 'aguet.auto_check_updates';
 const _kCustomUpdateUrlKey = 'aguet.update_manifest_url';
 const _kDismissedUpdateKey = 'aguet.dismissed_update_tag';
 
@@ -234,6 +243,7 @@ enum AppUpdateStatus {
 class AppUpdateState {
   const AppUpdateState({
     this.status = AppUpdateStatus.idle,
+    this.autoCheckEnabled = true,
     this.customManifestUrl = '',
     this.latestRelease,
     this.downloadProgress = 0,
@@ -246,6 +256,7 @@ class AppUpdateState {
   });
 
   final AppUpdateStatus status;
+  final bool autoCheckEnabled;
   final String customManifestUrl;
   final AppUpdateRelease? latestRelease;
   final double downloadProgress;
@@ -268,9 +279,11 @@ class AppUpdateState {
   }
 
   bool get isConfigured =>
-      effectiveManifestUrl.isNotEmpty || effectiveLanManifestUrl.isNotEmpty;
+      kBuildEnableInAppUpdater &&
+      (effectiveManifestUrl.isNotEmpty || effectiveLanManifestUrl.isNotEmpty);
 
   bool get hasUpdate =>
+      kBuildEnableInAppUpdater &&
       latestRelease != null &&
       (status == AppUpdateStatus.available ||
           status == AppUpdateStatus.downloading ||
@@ -285,6 +298,7 @@ class AppUpdateState {
 
   AppUpdateState copyWith({
     AppUpdateStatus? status,
+    bool? autoCheckEnabled,
     String? customManifestUrl,
     AppUpdateRelease? latestRelease,
     bool clearLatestRelease = false,
@@ -300,6 +314,7 @@ class AppUpdateState {
   }) {
     return AppUpdateState(
       status: status ?? this.status,
+      autoCheckEnabled: autoCheckEnabled ?? this.autoCheckEnabled,
       customManifestUrl: customManifestUrl ?? this.customManifestUrl,
       latestRelease:
           clearLatestRelease ? null : (latestRelease ?? this.latestRelease),
@@ -333,19 +348,30 @@ class AppUpdaterNotifier extends Notifier<AppUpdateState> {
     });
     final prefs = ref.watch(sharedPreferencesProvider);
     return AppUpdateState(
+      autoCheckEnabled: prefs.getBool(_kAutoCheckUpdatesKey) ?? true,
       customManifestUrl: prefs.getString(_kCustomUpdateUrlKey) ?? '',
       dismissedVersionTag: prefs.getString(_kDismissedUpdateKey),
     );
   }
 
   /// Runs once per app session in the background without blocking UI or
-  /// surfacing transient network errors.
+  /// surfacing modal popups / transient network errors. Respects the user's
+  /// [AppUpdateState.autoCheckEnabled] toggle so LAN-only installs make zero
+  /// outbound update requests when disabled.
   Future<void> checkOnStartup() async {
     if (_startupCheckTriggered) return;
     _startupCheckTriggered = true;
+    if (!kBuildEnableInAppUpdater) return;
     if (!ref.read(enableAutoUpdateCheckProvider)) return;
+    if (!state.autoCheckEnabled) return;
     if (!state.isConfigured) return;
     await checkForUpdates(silent: true);
+  }
+
+  Future<void> setAutoCheckEnabled(bool enabled) async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setBool(_kAutoCheckUpdatesKey, enabled);
+    state = state.copyWith(autoCheckEnabled: enabled);
   }
 
   Future<void> setCustomManifestUrl(String rawUrl) async {

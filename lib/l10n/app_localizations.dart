@@ -645,6 +645,14 @@ class AppLocalizations {
         'No update source configured yet. Tap the link icon to set one.',
         '尚未配置更新源，点击右侧链接图标即可设置。',
       );
+  String get updateAutoCheckTitle => _t(
+        'Auto-check updates on startup',
+        '启动时自动检查更新',
+      );
+  String get updateAutoCheckSubtitle => _t(
+        'Quietly show a Settings badge without popups (disable for LAN-only use)',
+        '后台静默检查并仅在设置角标提醒，不弹窗打扰（纯内网可关闭）',
+      );
 
   // Enhanced Recording Timeline
   String get timelineZoom24h => _t('24h', '24小时');
