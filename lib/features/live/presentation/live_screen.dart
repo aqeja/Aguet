@@ -11,6 +11,7 @@ import '../../../core/models/frigate_models.dart';
 import '../../../core/models/server_profile.dart';
 import '../../../core/network/connection_controller.dart';
 import '../../../core/storage/home_snapshot_cache.dart';
+import '../../../core/system/app_lifecycle.dart';
 import '../../../core/system/screen_wakelock.dart';
 import '../../../core/widgets/aguet_brand_icon.dart';
 import '../../../l10n/app_localizations.dart';
@@ -1211,21 +1212,58 @@ class _MinimalCameraCard extends ConsumerStatefulWidget {
   ConsumerState<_MinimalCameraCard> createState() => _MinimalCameraCardState();
 }
 
-class _MinimalCameraCardState extends ConsumerState<_MinimalCameraCard> {
+class _MinimalCameraCardState extends ConsumerState<_MinimalCameraCard>
+    with RouteAware {
   bool _controlsVisible = false;
   bool _wanPreviewStarted = false;
+  bool _isRouteCurrent = true;
+  ModalRoute<void>? _subscribedRoute;
+  late final RouteObserver<ModalRoute<void>> _branchRouteObserver;
   late final ScreenWakelockController _wakelock;
   late final String _wakelockToken;
 
   @override
   void initState() {
     super.initState();
+    _branchRouteObserver = ref.read(branchRouteObserverProvider);
     _wakelock = ref.read(screenWakelockProvider);
     _wakelockToken = 'live_card:${identityHashCode(this)}';
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != null && !identical(route, _subscribedRoute)) {
+      if (_subscribedRoute != null) {
+        _branchRouteObserver.unsubscribe(this);
+      }
+      _subscribedRoute = route;
+      _isRouteCurrent = route.isCurrent;
+      _branchRouteObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPushNext() {
+    if (_isRouteCurrent && mounted) {
+      setState(() => _isRouteCurrent = false);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    if (!_isRouteCurrent && mounted) {
+      setState(() => _isRouteCurrent = true);
+    }
+  }
+
+  @override
   void dispose() {
+    if (_subscribedRoute != null) {
+      _branchRouteObserver.unsubscribe(this);
+      _subscribedRoute = null;
+    }
     _wakelock.release(_wakelockToken);
     super.dispose();
   }
@@ -1342,10 +1380,18 @@ class _MinimalCameraCardState extends ConsumerState<_MinimalCameraCard> {
     final hasLiveObject = camera.activeObjectLabel != null;
     final inWanStandby = _isWanStandby;
     final isLiveTabActive = ref.watch(activeShellBranchProvider) == 0;
+    final isAppForeground = ref.watch(appForegroundProvider);
+    final isShellOccluded = ref.watch(shellOccludedProvider);
+    final isCardVisible = shouldLiveCameraCardBeActive(
+      isAppForeground: isAppForeground,
+      isLiveTabActive: isLiveTabActive,
+      isShellOccluded: isShellOccluded,
+      isRouteCurrent: _isRouteCurrent,
+    );
 
-    // Keep the screen awake whenever at least one live camera card on the
-    // visible Live tab is actively playing.
-    if (isLiveTabActive && !inWanStandby && isStreaming) {
+    // Keep the screen awake ONLY when at least one live camera card on the
+    // visible, foreground Live tab is actively playing.
+    if (isCardVisible && !inWanStandby && isStreaming) {
       _wakelock.acquire(_wakelockToken);
     } else {
       _wakelock.release(_wakelockToken);
@@ -1360,9 +1406,10 @@ class _MinimalCameraCardState extends ConsumerState<_MinimalCameraCard> {
     // Home overview cards use lightweight periodic snapshots by default (zero
     // multi-decoder battery/bandwidth overhead); HD full-FPS streaming is
     // reserved for Fullscreen view unless user explicitly opts in via Settings.
-    // On WAN standby: fetch only a single tiny low-res static frame (h=180,
-    // epoch=0) for the Gaussian-blurred backdrop — zero live polling.
-    final useLiveStream = widget.liveStreamInGrid && !inWanStandby;
+    // Whenever the Live tab is hidden, occluded (e.g. Fullscreen open), or the
+    // app is backgrounded, pause snapshot polling and release live decoders.
+    final useLiveStream =
+        widget.liveStreamInGrid && !inWanStandby && isCardVisible;
     final snapshotAsync = !inWanStandby
         ? null
         : ref.watch(
@@ -1411,7 +1458,7 @@ class _MinimalCameraCardState extends ConsumerState<_MinimalCameraCard> {
                   preferHdFrame: false,
                   fit: BoxFit.cover,
                   snapshotHeight: 720,
-                  enablePolling: true,
+                  enablePolling: isCardVisible,
                   interval: const Duration(milliseconds: 1500),
                 )
               : wanStandbyBytes != null

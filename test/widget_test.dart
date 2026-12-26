@@ -17,6 +17,7 @@ import 'package:aguet/core/network/frigate_api_client.dart';
 import 'package:aguet/core/network/lan_wan_router.dart';
 import 'package:aguet/core/storage/home_snapshot_cache.dart';
 import 'package:aguet/core/storage/secure_credential_store.dart';
+import 'package:aguet/core/system/app_lifecycle.dart';
 import 'package:aguet/core/widgets/aguet_brand_icon.dart';
 import 'package:aguet/features/live/presentation/fullscreen_camera_screen.dart';
 import 'package:aguet/features/live/presentation/widgets/live_telemetry_strip.dart';
@@ -1117,6 +1118,107 @@ void main() {
         expect(l10n.settingsTitle, expected);
       }
     }
+  });
+
+  test('App lifecycle rules pause clip & live players on tab switch, occlusion, and background', () {
+    expect(resolveAppForegroundFromLifecycle(AppLifecycleState.resumed), isTrue);
+    expect(resolveAppForegroundFromLifecycle(AppLifecycleState.paused), isFalse);
+    expect(resolveAppForegroundFromLifecycle(AppLifecycleState.hidden), isFalse);
+    expect(resolveAppForegroundFromLifecycle(AppLifecycleState.detached), isFalse);
+    expect(resolveAppForegroundFromLifecycle(AppLifecycleState.inactive), isNull);
+
+    // Clip player stays active when visible on Events tab in foreground
+    expect(
+      shouldClipPlayerStayActive(
+        isAppForeground: true,
+        isBranchActive: true,
+        isShellOccluded: false,
+        isOwnFullscreen: false,
+        isRouteCurrent: true,
+      ),
+      isTrue,
+    );
+    // Switching away from Events tab immediately pauses clip playback
+    expect(
+      shouldClipPlayerStayActive(
+        isAppForeground: true,
+        isBranchActive: false,
+        isShellOccluded: false,
+        isOwnFullscreen: false,
+        isRouteCurrent: true,
+      ),
+      isFalse,
+    );
+    // Opening an unrelated fullscreen route (e.g. Live player) pauses clip
+    expect(
+      shouldClipPlayerStayActive(
+        isAppForeground: true,
+        isBranchActive: true,
+        isShellOccluded: true,
+        isOwnFullscreen: false,
+        isRouteCurrent: true,
+      ),
+      isFalse,
+    );
+    // Opening the clip's own fullscreen keeps it playing while foregrounded
+    expect(
+      shouldClipPlayerStayActive(
+        isAppForeground: true,
+        isBranchActive: true,
+        isShellOccluded: true,
+        isOwnFullscreen: true,
+        isRouteCurrent: true,
+      ),
+      isTrue,
+    );
+    // Backgrounding/locking pauses even own fullscreen playback
+    expect(
+      shouldClipPlayerStayActive(
+        isAppForeground: false,
+        isBranchActive: true,
+        isShellOccluded: true,
+        isOwnFullscreen: true,
+        isRouteCurrent: true,
+      ),
+      isFalse,
+    );
+    // Live grid card pauses polling/decoders when occluded, off-tab, or backgrounded
+    expect(
+      shouldLiveCameraCardBeActive(
+        isAppForeground: true,
+        isLiveTabActive: true,
+        isShellOccluded: false,
+        isRouteCurrent: true,
+      ),
+      isTrue,
+    );
+    expect(
+      shouldLiveCameraCardBeActive(
+        isAppForeground: true,
+        isLiveTabActive: false,
+        isShellOccluded: false,
+        isRouteCurrent: true,
+      ),
+      isFalse,
+    );
+    expect(
+      shouldLiveCameraCardBeActive(
+        isAppForeground: true,
+        isLiveTabActive: true,
+        isShellOccluded: true,
+        isRouteCurrent: true,
+      ),
+      isFalse,
+    );
+    expect(
+      shouldLiveCameraCardBeActive(
+        isAppForeground: false,
+        isLiveTabActive: true,
+        isShellOccluded: false,
+        isRouteCurrent: true,
+      ),
+      isFalse,
+    );
   });
 }
 

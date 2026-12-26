@@ -19,6 +19,7 @@ class WebClipVideoElement extends StatefulWidget {
     required this.jwtToken,
     required this.playbackSpeed,
     required this.muted,
+    this.paused = false,
     this.onError,
   });
 
@@ -26,6 +27,7 @@ class WebClipVideoElement extends StatefulWidget {
   final String? jwtToken;
   final double playbackSpeed;
   final bool muted;
+  final bool paused;
   final ValueChanged<String>? onError;
 
   @override
@@ -105,6 +107,7 @@ class _WebClipVideoElementState extends State<WebClipVideoElement> {
     _video.setProperty('muted'.toJS, widget.muted.toJS);
     _video.setProperty('src'.toJS, _proxyUrl().toJS);
     _video.setProperty('playbackRate'.toJS, widget.playbackSpeed.toJS);
+    if (widget.paused) return;
     try {
       final result = _video.callMethod<JSAny?>('play'.toJS);
       if (result != null && result.isA<JSPromise>()) {
@@ -121,6 +124,11 @@ class _WebClipVideoElementState extends State<WebClipVideoElement> {
     }
     if (oldWidget.playbackSpeed != widget.playbackSpeed) {
       _video.setProperty('playbackRate'.toJS, widget.playbackSpeed.toJS);
+    }
+    if (!oldWidget.paused && widget.paused) {
+      try {
+        _video.callMethod<JSAny?>('pause'.toJS);
+      } catch (_) {}
     }
     if (oldWidget.targetUrl != widget.targetUrl ||
         oldWidget.jwtToken != widget.jwtToken) {

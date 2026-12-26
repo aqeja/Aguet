@@ -10,6 +10,7 @@ import '../../../core/network/connection_controller.dart';
 import '../../../core/network/frigate_ws_client.dart';
 import '../../../core/storage/home_snapshot_cache.dart';
 import '../../../core/storage/secure_credential_store.dart';
+import '../../../core/system/app_lifecycle.dart';
 
 /// Overridable to `false` in widget tests to avoid opening live WS sockets.
 final enableLiveWsProvider = Provider<bool>((ref) => true);
@@ -52,13 +53,35 @@ class SystemPulseNotifier extends AsyncNotifier<FrigateSystemSnapshot?> {
       routeMode: connection.routeMode,
     ));
 
-    if (ref.read(enableLiveWsProvider)) {
+    if (ref.read(enableLiveWsProvider) && ref.read(appForegroundProvider)) {
       _startWs(
         baseUrl: connection.activeBaseUrl!,
         trustedSha256: connection.profile!.trustedCertSha256,
         profileId: connection.profile!.id,
       );
     }
+
+    // Suspend background WebSocket traffic while app is backgrounded/locked and
+    // reconnect cleanly when the user returns to the foreground.
+    ref.listen<bool>(appForegroundProvider, (prev, isForeground) {
+      if (!isForeground) {
+        _disposeWs();
+        ref.read(frigateWsConnectedProvider.notifier).state = false;
+      } else if (prev == false) {
+        final conn = ref.read(connectionControllerProvider);
+        if (conn.isConnected &&
+            conn.activeBaseUrl != null &&
+            conn.profile != null &&
+            ref.read(enableLiveWsProvider)) {
+          _startWs(
+            baseUrl: conn.activeBaseUrl!,
+            trustedSha256: conn.profile!.trustedCertSha256,
+            profileId: conn.profile!.id,
+          );
+          unawaited(refresh());
+        }
+      }
+    });
 
     return snapshot;
   }

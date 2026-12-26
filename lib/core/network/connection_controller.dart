@@ -107,6 +107,31 @@ class ConnectionController extends Notifier<ActiveConnectionState> {
     await connect(profile);
   }
 
+  /// Called when the app returns from background (`AppLifecycleState.resumed`).
+  /// Reconnects immediately if offline/errored, or quietly re-probes LAN/WAN
+  /// and switches only when the active route actually changed (e.g. arriving
+  /// home on Wi-Fi after being on 5G WAN).
+  Future<void> onAppResumed() async {
+    final profile = state.profile ?? ref.read(serverProfilesProvider).activeProfile;
+    if (profile == null) return;
+
+    if (!state.isConnected) {
+      await connect(profile);
+      return;
+    }
+
+    final router = ref.read(lanWanRouterProvider);
+    final resolution = await router.resolve(profile);
+    if (state.profile?.id != profile.id) return;
+
+    final routeChanged = resolution.mode != state.routeMode ||
+        (resolution.baseUrl != null &&
+            resolution.baseUrl != state.activeBaseUrl);
+    if (routeChanged) {
+      await connect(profile);
+    }
+  }
+
   Future<void> connect(ServerProfile profile) async {
     final epoch = ++_connectEpoch;
     _client?.close();

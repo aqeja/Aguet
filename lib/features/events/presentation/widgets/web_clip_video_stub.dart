@@ -7,6 +7,7 @@ class WebClipVideoElement extends StatelessWidget {
     required this.jwtToken,
     required this.playbackSpeed,
     required this.muted,
+    this.paused = false,
     this.onError,
   });
 
@@ -14,6 +15,7 @@ class WebClipVideoElement extends StatelessWidget {
   final String? jwtToken;
   final double playbackSpeed;
   final bool muted;
+  final bool paused;
   final ValueChanged<String>? onError;
 
   @override

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/system/app_lifecycle.dart';
 import '../features/cameras/presentation/cameras_screen.dart';
 import '../features/events/presentation/event_detail_panel.dart';
 import '../features/events/presentation/events_screen.dart';
@@ -39,9 +40,14 @@ final appNavigatorKeysProvider = Provider<AppNavigatorKeys>((ref) {
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final keys = ref.watch(appNavigatorKeysProvider);
+  final branchObserver = ref.watch(branchRouteObserverProvider);
+  final shellOcclusionObserver = ShellOcclusionRouteObserver((count) {
+    ref.read(rootRouteOverlayCountProvider.notifier).state = count;
+  });
 
   return GoRouter(
     navigatorKey: keys.root,
+    observers: [shellOcclusionObserver],
     initialLocation: '/live',
     routes: [
       StatefulShellRoute.indexedStack(
@@ -51,6 +57,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         branches: [
           StatefulShellBranch(
             navigatorKey: keys.branches[0],
+            observers: [branchObserver],
             routes: [
               GoRoute(
                 path: '/live',
@@ -60,6 +67,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             navigatorKey: keys.branches[1],
+            observers: [branchObserver],
             routes: [
               GoRoute(
                 path: '/events',

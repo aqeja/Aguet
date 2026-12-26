@@ -136,7 +136,9 @@ class _LiveSnapshotStreamViewState
     super.initState();
     final profileId = ref.read(connectionControllerProvider).profile?.id;
     _bytes = CameraLastFrameCache.get(widget.cameraName, profileId: profileId);
-    _fetchFrame();
+    if (widget.enablePolling || _bytes == null) {
+      _fetchFrame();
+    }
     if (widget.enablePolling) {
       _startTimer();
     }
@@ -145,17 +147,23 @@ class _LiveSnapshotStreamViewState
   @override
   void didUpdateWidget(covariant LiveSnapshotStreamView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.cameraName != widget.cameraName ||
+    final sourceChanged = oldWidget.cameraName != widget.cameraName ||
         oldWidget.go2rtcStreamName != widget.go2rtcStreamName ||
-        oldWidget.preferHdFrame != widget.preferHdFrame) {
+        oldWidget.preferHdFrame != widget.preferHdFrame;
+    if (sourceChanged) {
       final profileId = ref.read(connectionControllerProvider).profile?.id;
       _bytes = CameraLastFrameCache.get(widget.cameraName, profileId: profileId);
-      _fetchFrame();
+      if (widget.enablePolling || _bytes == null) {
+        _fetchFrame();
+      }
     }
     if (oldWidget.enablePolling != widget.enablePolling ||
         oldWidget.interval != widget.interval) {
       _timer?.cancel();
       if (widget.enablePolling) {
+        if (!oldWidget.enablePolling && !sourceChanged) {
+          _fetchFrame();
+        }
         _startTimer();
       }
     }

@@ -7,12 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/camera_grouping.dart';
 import '../../../core/models/frigate_models.dart';
+import '../../../core/network/connection_controller.dart';
+import '../../../core/system/app_lifecycle.dart';
 import '../../../core/system/screen_wakelock.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../cameras/presentation/widgets/camera_feature_switches.dart';
 import '../../events/presentation/widgets/event_object_badge.dart';
 import '../../system/application/system_pulse_controller.dart';
 import '../streaming/adaptive_camera_player.dart';
+import '../streaming/live_snapshot_view.dart';
 import '../streaming/stream_strategy.dart';
 import 'widgets/ptz_control_pad.dart';
 
@@ -421,6 +424,17 @@ class _FullscreenCameraScreenState
       ],
     );
 
+    final isForeground = ref.watch(appForegroundProvider);
+    if (isForeground) {
+      _wakelock.acquire(_wakelockToken);
+    } else {
+      _wakelock.release(_wakelockToken);
+    }
+    final cachedFrame = CameraLastFrameCache.get(
+      activeCamera.name,
+      profileId: ref.read(connectionControllerProvider).profile?.id,
+    );
+
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
@@ -434,35 +448,43 @@ class _FullscreenCameraScreenState
               minScale: 1.0,
               maxScale: 5.0,
               child: SizedBox.expand(
-                child: AdaptiveCameraPlayer(
-                  camera: activeCamera,
-                  preferredMode: _preferredMode,
-                  quality: _quality,
-                  retryNonce: _retryNonce,
-                  muted: _muted,
-                  fit: BoxFit.contain,
-                  snapshotHeight: 1080,
-                  showLoadingOverlay: true,
-                  onTransportChanged: (transport) {
-                    if (!mounted || _activeTransport == transport) return;
-                    setState(() => _activeTransport = transport);
-                    if (_isSnapshotDegraded) {
-                      _cancelAutoHide();
-                    } else {
-                      _scheduleAutoHide();
-                    }
-                  },
-                  onQualityChanged: (nextQuality) {
-                    if (mounted && _quality != nextQuality) {
-                      setState(() => _quality = nextQuality);
-                    }
-                  },
-                  onFallbackReason: (reason) {
-                    if (mounted) {
-                      setState(() => _lastFallbackReason = reason);
-                    }
-                  },
-                ),
+                child: isForeground
+                    ? AdaptiveCameraPlayer(
+                        camera: activeCamera,
+                        preferredMode: _preferredMode,
+                        quality: _quality,
+                        retryNonce: _retryNonce,
+                        muted: _muted,
+                        fit: BoxFit.contain,
+                        snapshotHeight: 1080,
+                        showLoadingOverlay: true,
+                        onTransportChanged: (transport) {
+                          if (!mounted || _activeTransport == transport) return;
+                          setState(() => _activeTransport = transport);
+                          if (_isSnapshotDegraded) {
+                            _cancelAutoHide();
+                          } else {
+                            _scheduleAutoHide();
+                          }
+                        },
+                        onQualityChanged: (nextQuality) {
+                          if (mounted && _quality != nextQuality) {
+                            setState(() => _quality = nextQuality);
+                          }
+                        },
+                        onFallbackReason: (reason) {
+                          if (mounted) {
+                            setState(() => _lastFallbackReason = reason);
+                          }
+                        },
+                      )
+                    : (cachedFrame != null
+                        ? Image.memory(
+                            cachedFrame,
+                            fit: BoxFit.contain,
+                            gaplessPlayback: true,
+                          )
+                        : const SizedBox.shrink()),
               ),
             ),
           ),

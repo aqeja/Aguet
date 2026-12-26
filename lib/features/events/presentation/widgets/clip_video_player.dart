@@ -10,6 +10,8 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../../../../core/models/connection_state.dart';
 import '../../../../core/network/connection_controller.dart';
 import '../../../../core/storage/secure_credential_store.dart';
+import '../../../../core/system/app_lifecycle.dart';
+import '../../../../core/system/screen_wakelock.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../live/streaming/adaptive_camera_player.dart';
 import '../../../live/streaming/media_kit_player_view.dart';
@@ -116,6 +118,7 @@ class ClipVideoPlayer extends ConsumerStatefulWidget {
     this.compressedClipUrl,
     this.preferStandardClip = false,
     this.posterBytes,
+    this.ownerShellBranch = 1,
   });
 
   final String clipUrl;
@@ -136,11 +139,17 @@ class ClipVideoPlayer extends ConsumerStatefulWidget {
   final bool preferStandardClip;
   final Uint8List? posterBytes;
 
+  /// Shell branch index that owns this player (`1` = Events & Timeline tab;
+  /// `null` for standalone pages outside the shell). When the user switches to
+  /// another shell tab, playback automatically pauses.
+  final int? ownerShellBranch;
+
   @override
   ConsumerState<ClipVideoPlayer> createState() => _ClipVideoPlayerState();
 }
 
-class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer> {
+class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer>
+    with RouteAware {
   static const _speeds = [0.5, 1.0, 2.0, 4.0];
 
   Player? _player;
@@ -179,6 +188,9 @@ class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer> {
   String? _error;
   bool _usedFallbackUrl = false;
   bool _isFullscreen = false;
+  bool _isRouteCurrent = true;
+  ModalRoute<void>? _subscribedRoute;
+  late final RouteObserver<ModalRoute<void>> _branchRouteObserver;
   bool _disposed = false;
   int _loadGeneration = 0;
   int _activePlaybackGen = 0;
@@ -190,9 +202,31 @@ class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer> {
           ? widget.fallbackClipUrl!
           : widget.clipUrl;
 
+  bool _isPlaybackAllowedNow() {
+    final ownerBranch = widget.ownerShellBranch;
+    final isBranchActive = ownerBranch == null ||
+        ref.read(activeShellBranchProvider) == ownerBranch;
+    return shouldClipPlayerStayActive(
+      isAppForeground: ref.read(appForegroundProvider),
+      isBranchActive: isBranchActive,
+      isShellOccluded: ref.read(shellOccludedProvider),
+      isOwnFullscreen: _isFullscreen,
+      isRouteCurrent: _isRouteCurrent,
+    );
+  }
+
+  void _pauseForLifecycleIfNeeded() {
+    if (_disposed || _isPlaybackAllowedNow()) return;
+    final player = _player;
+    if (player != null) {
+      unawaited(player.pause());
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _branchRouteObserver = ref.read(branchRouteObserverProvider);
     final connection = ref.read(connectionControllerProvider);
     final isLan = connection.routeMode == ActiveRouteMode.lan;
     // On LAN: prefer lossless ~0.2s `remuxClipUrl` (Original) when available;
@@ -207,6 +241,31 @@ class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer> {
       hasRemuxUrl: widget.remuxClipUrl != null,
     );
     _init();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != null && !identical(route, _subscribedRoute)) {
+      if (_subscribedRoute != null) {
+        _branchRouteObserver.unsubscribe(this);
+      }
+      _subscribedRoute = route;
+      _isRouteCurrent = route.isCurrent;
+      _branchRouteObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPushNext() {
+    _isRouteCurrent = false;
+    _pauseForLifecycleIfNeeded();
+  }
+
+  @override
+  void didPopNext() {
+    _isRouteCurrent = true;
   }
 
   @override
@@ -573,7 +632,7 @@ class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer> {
     _activeSourceTier = tier;
     await player.setRate(_speed);
     await player.setVolume(_muted ? 0 : 100);
-    await player.open(Media(source), play: true);
+    await player.open(Media(source), play: _isPlaybackAllowedNow());
     if (!_disposed && gen == _loadGeneration) {
       final initialHasAudio = resolveClipHasAudioTrack(player.state.tracks);
       if (initialHasAudio != _hasAudioTrack && mounted) {
@@ -843,6 +902,7 @@ class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer> {
     } finally {
       if (mounted) {
         setState(() => _isFullscreen = false);
+        Future<void>.microtask(_pauseForLifecycleIfNeeded);
       }
     }
   }
@@ -898,6 +958,10 @@ class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer> {
   @override
   void dispose() {
     _disposed = true;
+    if (_subscribedRoute != null) {
+      _branchRouteObserver.unsubscribe(this);
+      _subscribedRoute = null;
+    }
     _fallbackReadyTimer?.cancel();
     _seekSettleTimer?.cancel();
     _playingSub?.cancel();
@@ -917,6 +981,24 @@ class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<bool>(appForegroundProvider, (_, isForeground) {
+      if (!isForeground) {
+        _pauseForLifecycleIfNeeded();
+      }
+    });
+    if (widget.ownerShellBranch != null) {
+      ref.listen<int>(activeShellBranchProvider, (_, activeBranch) {
+        if (activeBranch != widget.ownerShellBranch) {
+          _pauseForLifecycleIfNeeded();
+        }
+      });
+    }
+    ref.listen<bool>(shellOccludedProvider, (_, isOccluded) {
+      if (isOccluded && !_isFullscreen) {
+        _pauseForLifecycleIfNeeded();
+      }
+    });
+
     final l10n = context.l10n;
     final allowNative = ref.watch(enableNativeStreamEnginesProvider);
     final totalMs = _duration.inMilliseconds;
@@ -1044,6 +1126,15 @@ class _ClipVideoPlayerState extends ConsumerState<ClipVideoPlayer> {
                       jwtToken: _jwtToken,
                       playbackSpeed: _speed,
                       muted: _muted,
+                      paused: !shouldClipPlayerStayActive(
+                        isAppForeground: ref.watch(appForegroundProvider),
+                        isBranchActive: widget.ownerShellBranch == null ||
+                            ref.watch(activeShellBranchProvider) ==
+                                widget.ownerShellBranch,
+                        isShellOccluded: ref.watch(shellOccludedProvider),
+                        isOwnFullscreen: _isFullscreen,
+                        isRouteCurrent: _isRouteCurrent,
+                      ),
                       onError: (e) {
                         if (!mounted) return;
                         if (!_usedFallbackUrl &&
