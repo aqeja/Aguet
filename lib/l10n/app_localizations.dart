@@ -277,6 +277,14 @@ class AppLocalizations {
   String get serverLanUrlHint => 'https://192.168.1.100:8971';
   String get serverWanUrlLabel => _t('WAN URL (Optional)', '外网地址（可选）');
   String get serverWanUrlHint => 'https://frigate.example.com';
+  String get serverFallbackWanUrlLabel =>
+      _t('Fallback WAN URL (Optional)', '备用外网地址（可选）');
+  String get serverFallbackWanUrlHint => 'https://backup.example.com';
+  String get serverFallbackWanUrlHelper => _t(
+        'Used automatically if the primary WAN URL (or its 3xx redirect target) is unreachable.',
+        '当主外网地址（或其 3xx 动态跳转目标）不可达时自动切换至此地址。',
+      );
+  String get statusWanFallback => _t('WAN 2', '备用外网');
   String get serverUsernameLabel => _t('Username', '用户名');
   String get serverUsernameHint => 'admin';
   String get serverPasswordLabel => _t('Password', '密码');

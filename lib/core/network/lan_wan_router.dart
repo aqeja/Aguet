@@ -66,6 +66,7 @@ class ProbeOutcome {
     required this.reachable,
     this.statusCode,
     this.latencyMs,
+    this.resolvedBaseUrl,
     this.untrustedCert,
     this.error,
   });
@@ -73,6 +74,10 @@ class ProbeOutcome {
   final bool reachable;
   final int? statusCode;
   final int? latencyMs;
+
+  /// Final normalized base URL after following any HTTP 3xx dynamic redirect
+  /// during probing. When `null`, the probed input `baseUrl` was used directly.
+  final String? resolvedBaseUrl;
   final TlsCertificateInfo? untrustedCert;
   final String? error;
 }
@@ -151,19 +156,17 @@ class LanWanRouter {
 
   Future<RouteResolution> resolve(ServerProfile profile) async {
     final lanUrl = profile.normalizedLanUrl;
-    final wanUrl = profile.normalizedWanUrl;
+    final wanCandidates = profile.wanCandidates;
 
     if (profile.routePreference == RoutePreference.forceWan) {
-      if (wanUrl == null) {
+      if (wanCandidates.isEmpty) {
         return const RouteResolution(
           mode: ActiveRouteMode.offline,
           errorMessage: 'WAN URL is not configured.',
         );
       }
-      return _probeSingle(
-        mode: ActiveRouteMode.wan,
-        url: wanUrl,
-        timeout: const Duration(milliseconds: 6000),
+      return _probeWanCandidates(
+        wanCandidates,
         trustedSha256: profile.trustedCertSha256,
       );
     }
@@ -185,7 +188,7 @@ class LanWanRouter {
     // (or the user entered a public IP/domain in the LAN field), allow a full
     // 5000ms TLS/HTTP handshake window instead of timing out prematurely at 300ms.
     String? matchedSsid;
-    final hasWanFallback = wanUrl != null && wanUrl.isNotEmpty;
+    final hasWanFallback = wanCandidates.isNotEmpty;
     final lanIsPrivate = isPrivateLanUrl(lanUrl);
 
     // Fast-path on pure cellular (4G/5G without Wi-Fi/Ethernet/VPN): skip
@@ -193,10 +196,8 @@ class LanWanRouter {
     if (hasWanFallback && lanIsPrivate) {
       final transport = await _transportReader.readTransport();
       if (transport == NetworkTransportKind.cellularOnly) {
-        return _probeSingle(
-          mode: ActiveRouteMode.wan,
-          url: wanUrl,
-          timeout: const Duration(milliseconds: 6000),
+        return _probeWanCandidates(
+          wanCandidates,
           trustedSha256: profile.trustedCertSha256,
         );
       }
@@ -228,11 +229,12 @@ class LanWanRouter {
       timeout: Duration(milliseconds: lanTimeoutMs),
       trustedSha256: profile.trustedCertSha256,
     );
+    final effectiveLanUrl = lanOutcome.resolvedBaseUrl ?? lanUrl;
 
     if (lanOutcome.untrustedCert != null) {
       return RouteResolution(
         mode: lanIsPrivate ? ActiveRouteMode.lan : ActiveRouteMode.wan,
-        baseUrl: lanUrl,
+        baseUrl: effectiveLanUrl,
         latencyMs: lanOutcome.latencyMs,
         untrustedCert: lanOutcome.untrustedCert,
         matchedSsid: matchedSsid,
@@ -243,17 +245,15 @@ class LanWanRouter {
     if (lanOutcome.reachable) {
       return RouteResolution(
         mode: lanIsPrivate ? ActiveRouteMode.lan : ActiveRouteMode.wan,
-        baseUrl: lanUrl,
+        baseUrl: effectiveLanUrl,
         latencyMs: lanOutcome.latencyMs,
         matchedSsid: matchedSsid,
       );
     }
 
     if (hasWanFallback) {
-      return _probeSingle(
-        mode: ActiveRouteMode.wan,
-        url: wanUrl,
-        timeout: const Duration(milliseconds: 6000),
+      return _probeWanCandidates(
+        wanCandidates,
         trustedSha256: profile.trustedCertSha256,
       );
     }
@@ -263,6 +263,37 @@ class LanWanRouter {
       latencyMs: lanOutcome.latencyMs,
       errorMessage: lanOutcome.error ?? 'Unable to reach LAN server',
     );
+  }
+
+  /// Probes WAN endpoints in priority order (primary WAN, then optional
+  /// fallback WAN). Uses a tighter 3.5s budget when another fallback remains
+  /// so failover stays responsive.
+  Future<RouteResolution> _probeWanCandidates(
+    List<String> candidates, {
+    required String? trustedSha256,
+  }) async {
+    RouteResolution? lastFailure;
+    for (var i = 0; i < candidates.length; i++) {
+      final hasMore = i < candidates.length - 1;
+      final timeout = hasMore
+          ? const Duration(milliseconds: 3500)
+          : const Duration(milliseconds: 6000);
+      final res = await _probeSingle(
+        mode: ActiveRouteMode.wan,
+        url: candidates[i],
+        timeout: timeout,
+        trustedSha256: trustedSha256,
+      );
+      if (res.untrustedCert != null || res.mode != ActiveRouteMode.offline) {
+        return res;
+      }
+      lastFailure = res;
+    }
+    return lastFailure ??
+        const RouteResolution(
+          mode: ActiveRouteMode.offline,
+          errorMessage: 'Server unreachable',
+        );
   }
 
   Future<RouteResolution> _probeSingle({
@@ -276,11 +307,12 @@ class LanWanRouter {
       timeout: timeout,
       trustedSha256: trustedSha256,
     );
+    final effectiveUrl = outcome.resolvedBaseUrl ?? url;
 
     if (outcome.untrustedCert != null) {
       return RouteResolution(
         mode: mode,
-        baseUrl: url,
+        baseUrl: effectiveUrl,
         latencyMs: outcome.latencyMs,
         untrustedCert: outcome.untrustedCert,
         errorMessage: outcome.error,
@@ -290,7 +322,7 @@ class LanWanRouter {
     if (outcome.reachable) {
       return RouteResolution(
         mode: mode,
-        baseUrl: url,
+        baseUrl: effectiveUrl,
         latencyMs: outcome.latencyMs,
       );
     }
@@ -301,6 +333,100 @@ class LanWanRouter {
       errorMessage: outcome.error ?? 'Server unreachable',
     );
   }
+}
+
+/// Returns `true` for standard HTTP redirect status codes that carry a
+/// `Location` header for dynamic endpoint resolution.
+bool isHttpRedirectStatus(int statusCode) =>
+    statusCode == 301 ||
+    statusCode == 302 ||
+    statusCode == 303 ||
+    statusCode == 307 ||
+    statusCode == 308;
+
+/// Returns `true` when a probe to `<baseUrl>/api/version` received a valid
+/// Frigate response (2xx OK or 401/403 Auth Required on authenticated HTTPS).
+/// Gateway errors (502/503/504) and 404 Not Found are treated as unreachable so
+/// failover to a fallback WAN endpoint triggers cleanly.
+bool isReachableFrigateProbeStatus(int statusCode) =>
+    (statusCode >= 200 && statusCode < 300) ||
+    statusCode == 401 ||
+    statusCode == 403;
+
+/// Returns `true` if [host] points to local loopback / unspecified interfaces.
+bool isLoopbackHost(String host) {
+  final h = host.trim().toLowerCase();
+  if (h.isEmpty) return true;
+  if (h == 'localhost' ||
+      h == '0.0.0.0' ||
+      h == '::1' ||
+      h == '::' ||
+      h.endsWith('.localhost')) {
+    return true;
+  }
+  final ipv4 = h.split('.');
+  if (ipv4.length == 4 && int.tryParse(ipv4[0]) == 127) {
+    return true;
+  }
+  return false;
+}
+
+/// Resolves an HTTP 3xx `Location` header returned while probing
+/// `<baseUrl>/api/version` into a clean target Frigate `baseUrl`.
+///
+/// Security guards:
+/// - Only allows `http` and `https` schemes with a non-empty host.
+/// - Blocks silent `https` -> `http` protocol downgrades (while permitting
+///   `http` redirect portals to upgrade to `https` direct endpoints).
+/// - Blocks redirects targeting local loopback (`127.0.0.1` / `localhost`).
+String? resolveRedirectTargetBaseUrl({
+  required Uri requestUri,
+  required String locationHeader,
+  bool allowLoopbackRedirect = false,
+}) {
+  final raw = locationHeader.trim();
+  if (raw.isEmpty) return null;
+
+  final Uri target;
+  try {
+    target = requestUri.resolve(raw);
+  } catch (_) {
+    return null;
+  }
+
+  final scheme = target.scheme.toLowerCase();
+  if ((scheme != 'http' && scheme != 'https') || target.host.isEmpty) {
+    return null;
+  }
+  if (requestUri.scheme.toLowerCase() == 'https' && scheme != 'https') {
+    return null;
+  }
+  if (!allowLoopbackRedirect && isLoopbackHost(target.host)) {
+    return null;
+  }
+
+  var path = target.path;
+  while (path.endsWith('/')) {
+    path = path.substring(0, path.length - 1);
+  }
+  if (path.endsWith('/api/version')) {
+    path = path.substring(0, path.length - '/api/version'.length);
+  }
+  while (path.endsWith('/')) {
+    path = path.substring(0, path.length - 1);
+  }
+
+  final isDefaultPort = !target.hasPort ||
+      (scheme == 'https' && target.port == 443) ||
+      (scheme == 'http' && target.port == 80);
+
+  final normalized = Uri(
+    scheme: scheme,
+    host: target.host,
+    port: isDefaultPort ? null : target.port,
+    path: path,
+  );
+  return ServerProfile.normalizeBaseUrl(normalized.toString());
 }
 
 /// Returns `true` if [baseUrl] points to a private/local LAN host (RFC1918,

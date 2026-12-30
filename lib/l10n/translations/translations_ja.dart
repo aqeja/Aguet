@@ -115,6 +115,10 @@ const Map<String, String> kTranslationsJa = <String, String>{
   'View Options': '表示オプション',
   'LAN URL': 'LAN URL',
   'WAN URL (Optional)': 'WAN URL（任意）',
+  'Fallback WAN URL (Optional)': '予備 WAN URL（任意）',
+  'Used automatically if the primary WAN URL (or its 3xx redirect target) is unreachable.':
+      'メインの WAN URL（または 3xx リダイレクト先）に接続できない場合に自動で切り替えます。',
+  'WAN 2': '予備WAN',
   'Username': 'ユーザー名',
   'Password': 'パスワード',
   'Leave empty to keep unchanged': '変更しない場合は空欄のまま',

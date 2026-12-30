@@ -111,6 +111,10 @@ const Map<String, String> kTranslationsZhHant = <String, String>{
   'View Options': '檢視選項',
   'LAN URL': 'LAN 網址',
   'WAN URL (Optional)': 'WAN 網址（選填）',
+  'Fallback WAN URL (Optional)': '備用 WAN 網址（選填）',
+  'Used automatically if the primary WAN URL (or its 3xx redirect target) is unreachable.':
+      '當主要 WAN 網址（或其 3xx 動態跳轉目標）無法連線時自動切換至此網址。',
+  'WAN 2': '備用外網',
   'Username': '使用者名稱',
   'Password': '密碼',
   'Leave empty to keep unchanged': '留空則保持原密碼不變',

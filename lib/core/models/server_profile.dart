@@ -10,6 +10,7 @@ class ServerProfile {
     required this.lanUrl,
     this.iconEmoji = '🏠',
     this.wanUrl,
+    this.fallbackWanUrl,
     this.username = '',
     this.trustedCertSha256,
     this.lanSsids = const [],
@@ -23,6 +24,7 @@ class ServerProfile {
   final String iconEmoji;
   final String lanUrl;
   final String? wanUrl;
+  final String? fallbackWanUrl;
   final String username;
   final String? trustedCertSha256;
   final List<String> lanSsids;
@@ -31,10 +33,31 @@ class ServerProfile {
   final RoutePreference routePreference;
 
   bool get hasWanUrl => wanUrl != null && wanUrl!.trim().isNotEmpty;
+  bool get hasFallbackWanUrl =>
+      fallbackWanUrl != null && fallbackWanUrl!.trim().isNotEmpty;
 
   String get normalizedLanUrl => normalizeBaseUrl(lanUrl);
   String? get normalizedWanUrl =>
       hasWanUrl ? normalizeBaseUrl(wanUrl!) : null;
+  String? get normalizedFallbackWanUrl =>
+      hasFallbackWanUrl ? normalizeBaseUrl(fallbackWanUrl!) : null;
+
+  /// Ordered, deduplicated WAN candidate URLs (primary WAN followed by optional
+  /// fallback WAN).
+  List<String> get wanCandidates {
+    final result = <String>[];
+    final primary = normalizedWanUrl;
+    if (primary != null && primary.isNotEmpty) {
+      result.add(primary);
+    }
+    final fallback = normalizedFallbackWanUrl;
+    if (fallback != null && fallback.isNotEmpty && !result.contains(fallback)) {
+      result.add(fallback);
+    }
+    return result;
+  }
+
+  bool get hasAnyWanUrl => wanCandidates.isNotEmpty;
 
   static String normalizeBaseUrl(String raw) {
     final trimmed = raw.trim();
@@ -58,6 +81,8 @@ class ServerProfile {
     String? lanUrl,
     String? wanUrl,
     bool clearWanUrl = false,
+    String? fallbackWanUrl,
+    bool clearFallbackWanUrl = false,
     String? username,
     String? trustedCertSha256,
     bool clearTrustedCert = false,
@@ -72,6 +97,8 @@ class ServerProfile {
       iconEmoji: iconEmoji ?? this.iconEmoji,
       lanUrl: lanUrl ?? this.lanUrl,
       wanUrl: clearWanUrl ? null : (wanUrl ?? this.wanUrl),
+      fallbackWanUrl:
+          clearFallbackWanUrl ? null : (fallbackWanUrl ?? this.fallbackWanUrl),
       username: username ?? this.username,
       trustedCertSha256: clearTrustedCert
           ? null
@@ -90,6 +117,7 @@ class ServerProfile {
       'iconEmoji': iconEmoji,
       'lanUrl': lanUrl,
       'wanUrl': wanUrl,
+      'fallbackWanUrl': fallbackWanUrl,
       'username': username,
       'trustedCertSha256': trustedCertSha256,
       'lanSsids': lanSsids,
@@ -108,6 +136,7 @@ class ServerProfile {
       iconEmoji: (rawEmoji != null && rawEmoji.isNotEmpty) ? rawEmoji : '🏠',
       lanUrl: json['lanUrl'] as String,
       wanUrl: json['wanUrl'] as String?,
+      fallbackWanUrl: json['fallbackWanUrl'] as String?,
       username: (json['username'] as String?) ?? '',
       trustedCertSha256: json['trustedCertSha256'] as String?,
       lanSsids: rawSsids is List

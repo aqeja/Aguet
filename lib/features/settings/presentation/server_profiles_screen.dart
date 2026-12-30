@@ -442,6 +442,15 @@ class _ServerProfileCard extends StatelessWidget {
                       url: profile.normalizedWanUrl!,
                     ),
                   ],
+                  if (profile.hasFallbackWanUrl) ...[
+                    const SizedBox(height: 7),
+                    _UrlLine(
+                      badgeLabel: l10n.statusWanFallback,
+                      badgeBg: colorScheme.surfaceContainerHighest,
+                      badgeFg: colorScheme.onSurfaceVariant,
+                      url: profile.normalizedFallbackWanUrl!,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -698,6 +707,7 @@ class _ServerProfileFormSheetState
   late final TextEditingController _nameController;
   late final TextEditingController _lanUrlController;
   late final TextEditingController _wanUrlController;
+  late final TextEditingController _fallbackWanUrlController;
   late final TextEditingController _usernameController;
   late final TextEditingController _passwordController;
   late final TextEditingController _ssidsController;
@@ -720,6 +730,8 @@ class _ServerProfileFormSheetState
     _nameController = TextEditingController(text: p?.name ?? '');
     _lanUrlController = TextEditingController(text: p?.lanUrl ?? '');
     _wanUrlController = TextEditingController(text: p?.wanUrl ?? '');
+    _fallbackWanUrlController =
+        TextEditingController(text: p?.fallbackWanUrl ?? '');
     _usernameController = TextEditingController(text: p?.username ?? 'admin');
     _passwordController = TextEditingController();
     _ssidsController =
@@ -751,6 +763,7 @@ class _ServerProfileFormSheetState
     _nameController.dispose();
     _lanUrlController.dispose();
     _wanUrlController.dispose();
+    _fallbackWanUrlController.dispose();
     _usernameController.dispose();
     _passwordController.dispose();
     _ssidsController.dispose();
@@ -769,6 +782,7 @@ class _ServerProfileFormSheetState
     final timeout =
         (int.tryParse(_timeoutController.text.trim()) ?? 300).clamp(150, 2000);
     final wanText = _wanUrlController.text.trim();
+    final fallbackWanText = _fallbackWanUrlController.text.trim();
 
     return ServerProfile(
       id: id,
@@ -778,6 +792,9 @@ class _ServerProfileFormSheetState
       iconEmoji: _selectedEmoji,
       lanUrl: ServerProfile.normalizeBaseUrl(_lanUrlController.text),
       wanUrl: wanText.isEmpty ? null : ServerProfile.normalizeBaseUrl(wanText),
+      fallbackWanUrl: fallbackWanText.isEmpty
+          ? null
+          : ServerProfile.normalizeBaseUrl(fallbackWanText),
       username: _usernameController.text.trim(),
       trustedCertSha256: _trustedCertSha256,
       lanSsids: ssids,
@@ -1037,6 +1054,23 @@ class _ServerProfileFormSheetState
                 decoration: InputDecoration(
                   labelText: l10n.serverWanUrlLabel,
                   hintText: l10n.serverWanUrlHint,
+                ),
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) return null;
+                  return ServerProfile.isValidHttpUrl(v)
+                      ? null
+                      : l10n.serverInvalidUrl;
+                },
+              ),
+              const SizedBox(height: 26),
+              TextFormField(
+                controller: _fallbackWanUrlController,
+                keyboardType: TextInputType.url,
+                decoration: InputDecoration(
+                  labelText: l10n.serverFallbackWanUrlLabel,
+                  hintText: l10n.serverFallbackWanUrlHint,
+                  helperText: l10n.serverFallbackWanUrlHelper,
+                  helperMaxLines: 2,
                 ),
                 validator: (v) {
                   if (v == null || v.trim().isEmpty) return null;

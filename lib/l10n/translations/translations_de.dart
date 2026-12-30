@@ -94,6 +94,10 @@ const Map<String, String> kTranslationsDe = <String, String>{
   'View Options': 'Ansichtsoptionen',
   'LAN URL': 'LAN-URL',
   'WAN URL (Optional)': 'WAN-URL (Optional)',
+  'Fallback WAN URL (Optional)': 'Fallback-WAN-URL (Optional)',
+  'Used automatically if the primary WAN URL (or its 3xx redirect target) is unreachable.':
+      'Wird automatisch verwendet, wenn die primäre WAN-URL (oder ihr 3xx-Weiterleitungsziel) nicht erreichbar ist.',
+  'WAN 2': 'WAN 2',
   'Username': 'Benutzername',
   'Password': 'Passwort',
   'Leave empty to keep unchanged': 'Leer lassen, um unverändert zu belassen',
