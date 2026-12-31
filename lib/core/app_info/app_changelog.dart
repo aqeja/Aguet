@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 /// Latest documented release version matching `pubspec.yaml` on release builds.
-const String kLatestChangelogVersion = '0.4.43';
-const String kLatestChangelogBuild = '48';
+const String kLatestChangelogVersion = '0.4.44';
+const String kLatestChangelogBuild = '49';
 
 @immutable
 class AppChangelogEntry {
@@ -28,6 +28,22 @@ class AppChangelogEntry {
 
 /// Reverse-chronological release history displayed in Settings -> Changelog.
 const List<AppChangelogEntry> kAppChangelogEntries = <AppChangelogEntry>[
+  AppChangelogEntry(
+    version: '0.4.44',
+    date: '2027-01-01',
+    titleZh: '支持 WAN 3xx 动态跳转解析、备用外网容灾与标准 Frigate 直连优化',
+    titleEn: 'Dynamic 3xx WAN Resolution, Fallback WAN Failover & Vanilla Frigate VOD Optimization',
+    highlightsZh: [
+      '服务器配置新增「备用外网地址（可选）」，主外网地址或其动态跳转目标不可达时在 3.5 秒内自动无缝切换至备用外网。',
+      '外网探测支持自动解析 HTTP 301/302/307/308 动态跳转入口并锁定直连地址（同时强制执行 TOFU 证书指纹校验，拦截 HTTPS 降级与回环重定向）。',
+      '优化标准原版 Frigate 服务器体验：按服务器缓存可选加速端点的探测状态，首次确认不存在后直接跳过多余 404 请求直连原生 VOD HLS，并同步延长客户端事件预热等待窗口避免抢跑未落盘尾段。',
+    ],
+    highlightsEn: [
+      'Added an optional Fallback WAN URL to Server Profiles with automatic 3.5s failover when the primary WAN URL or its dynamic redirect target is unreachable.',
+      'Added dynamic HTTP 301/302/307/308 endpoint resolution during WAN probing while preserving TOFU TLS pinning and blocking HTTPS-to-HTTP downgrades or loopback redirects.',
+      'Cached optional clip-proxy capability per server so standard vanilla Frigate instances skip redundant 404 probes and stream native VOD HLS directly, and extended the event prewarm settle window to avoid racing unflushed tail segments.',
+    ],
+  ),
   AppChangelogEntry(
     version: '0.4.43',
     date: '2026-12-26',
